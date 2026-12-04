@@ -1,6 +1,5 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using Cainos.PixelArtPlatformer_VillageProps;
 using JetBrains.Annotations;
 using Pathfinding;
 using UnityEngine;
