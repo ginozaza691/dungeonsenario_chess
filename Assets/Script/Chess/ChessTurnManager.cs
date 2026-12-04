@@ -1,0 +1,188 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using System.Linq;
+
+public class ChessTurnManager : MonoBehaviour
+{
+    public static ChessTurnManager Instance;
+
+    public ChessPieceManager pieceManager;
+
+    public bool isPlayerTurn = true;
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    private void Start()
+    {
+        if (pieceManager == null) pieceManager = FindFirstObjectByType<ChessPieceManager>();
+
+        // แสดงว่าเริ่มเกมเป็นเทิร์นผู้เล่น (ข้อความค้างไว้ตลอด)
+        if (TurnIndicatorUI.Instance != null)
+        {
+            TurnIndicatorUI.Instance.UpdateTurnText("Player Phase");
+        }
+
+        // เริ่มเทิร์นแรกเป็นเทิร์นผู้เล่น → ให้ stamina point กับผู้เล่นทุกคน +1
+        StaminaPoint.Instance?.OnPlayerTurnStart();
+        SkillUIManager.Instance?.OnPlayerTurnStart();
+    }
+
+    private void Update()
+    {
+        // We only need to check for turn end if it's the player's turn 
+        // and they somehow completed all their moves. 
+        // But usually, OnPieceMoved handles this.
+    }
+
+    public void OnPieceMoved(ChessPiece piece)
+    {
+        piece.hasMovedThisTurn = true;
+        CheckTurnEnd();
+    }
+
+    public void CheckTurnEnd()
+    {
+        // เทิร์นผู้เล่นจะจบเมื่อกดปุ่ม EndT เท่านั้น (ไม่ auto-end เมื่อเดินครบทุกตัว)
+        if (isPlayerTurn) return;
+
+        var allPieces = pieceManager.GetAllPieces();
+        var currentTeamPieces = allPieces.Where(p => p.isPlayerPiece == isPlayerTurn).ToList();
+
+        bool allMoved = currentTeamPieces.Count > 0 && currentTeamPieces.All(p => p.hasMovedThisTurn);
+
+        if (allMoved || currentTeamPieces.Count == 0)
+        {
+            SwitchTurn();
+        }
+    }
+
+    /// <summary>
+    /// จบเทิร์นผู้เล่นด้วยการกดปุ่ม EndT — เริ่มเทิร์น monster ทันที
+    /// (เทิร์น monster ยังจบแบบเดิม: เมื่อ monster ทุกตัวเดินครบ)
+    /// </summary>
+    public void EndPlayerTurn()
+    {
+        if (!isPlayerTurn)
+        {
+            Debug.Log("[ChessTurnManager] ไม่ใช่เทิร์นผู้เล่น — กด EndT ไม่ได้");
+            return;
+        }
+
+        Debug.Log("[ChessTurnManager] ผู้เล่นกด EndT — จบเทิร์นผู้เล่น เริ่มเทิร์น monster");
+        SwitchTurn();
+    }
+
+    private void SwitchTurn()
+    {
+        isPlayerTurn = !isPlayerTurn;
+        
+        var allPieces = pieceManager.GetAllPieces();
+        foreach (var p in allPieces)
+        {
+            if (p.isPlayerPiece == isPlayerTurn)
+            {
+                p.hasMovedThisTurn = false;
+                p.hasUsedActionThisTurn = false;
+            }
+        }
+
+        Debug.Log("[ChessTurnManager] Turn switched to " + (isPlayerTurn ? "Player" : "Enemy"));
+        pieceManager.ClearHighlight();
+
+        if (!isPlayerTurn)
+        {
+            // แสดงค้างไว้ว่าเป็นเทิร์นของฝ่ายศัตรู
+            if (TurnIndicatorUI.Instance != null)
+            {
+                TurnIndicatorUI.Instance.UpdateTurnText("Enemy Phase");
+            }
+            StartCoroutine(EnemyTurnCoroutine());
+        }
+        else
+        {
+            // แสดงค้างไว้ว่าเป็นเทิร์นของผู้เล่น
+            if (TurnIndicatorUI.Instance != null)
+            {
+                TurnIndicatorUI.Instance.UpdateTurnText("Player Phase");
+            }
+
+            // เริ่มเทิร์นผู้เล่น → ผู้เล่นทุกคนได้ stamina point +1 (สูงสุด 4)
+            StaminaPoint.Instance?.OnPlayerTurnStart();
+            SkillUIManager.Instance?.OnPlayerTurnStart();
+        }
+    }
+
+    private IEnumerator EnemyTurnCoroutine()
+    {
+        yield return new WaitForSeconds(0.5f);
+
+        var allPieces = pieceManager.GetAllPieces();
+        var enemyPieces = allPieces.Where(p => !p.isPlayerPiece).ToList();
+
+        foreach (var enemy in enemyPieces)
+        {
+            if (enemy == null || enemy.hasMovedThisTurn) continue;
+
+            MoveEnemyTowardsPlayer(enemy);
+            enemy.hasMovedThisTurn = true;
+            
+            yield return new WaitForSeconds(0.5f); // รอให้ศัตรูแต่ละตัวเดินเสร็จ
+        }
+
+        // ข้อความ "Enemy Phase" จะค้างไว้จนกว่าจะจบเทิร์นศัตรู
+
+        CheckTurnEnd();
+    }
+
+    private void MoveEnemyTowardsPlayer(ChessPiece enemy)
+    {
+        var allPieces = pieceManager.GetAllPieces();
+        var playerPieces = allPieces.Where(p => p.isPlayerPiece).ToList();
+
+        if (playerPieces.Count == 0) return;
+
+        // Find nearest player
+        ChessPiece nearestPlayer = null;
+        float minDistance = float.MaxValue;
+        foreach (var p in playerPieces)
+        {
+            float dist = Vector2.Distance(enemy.cell, p.cell);
+            if (dist < minDistance)
+            {
+                minDistance = dist;
+                nearestPlayer = p;
+            }
+        }
+
+        if (nearestPlayer != null)
+        {
+            var moves = enemy.GetMovableCells();
+            
+            // ป้องกันไม่ให้ศัตรูเดินทับช่องที่มีผู้เล่นยืนอยู่
+            moves.RemoveAll(m => playerPieces.Any(p => p.cell == m));
+
+            if (moves.Count > 0)
+            {
+                // Find the move that gets closest to the nearest player
+                Vector2Int bestMove = moves[0];
+                float bestDist = Vector2.Distance(bestMove, nearestPlayer.cell);
+
+                foreach (var m in moves)
+                {
+                    float d = Vector2.Distance(m, nearestPlayer.cell);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        bestMove = m;
+                    }
+                }
+
+                pieceManager.MovePiece(enemy, bestMove);
+            }
+        }
+    }
+}

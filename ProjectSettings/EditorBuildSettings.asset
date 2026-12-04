@@ -6,8 +6,35 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
+    path: Assets/Scenes/headQuater.unity
+    guid: 0a7aaa65eb903f84e8e3da4ef5716055
+  - enabled: 1
+    path: Assets/dungeonse/Scenes/level1.unity
+    guid: c2732fea783f41749bb7bd2530a37f5e
+  - enabled: 0
+    path: Assets/dungeonse/Scenes/Inventory System Test Scene (Pocky).unity
+    guid: 95c9896e0d9927c44930eff9087de294
+  - enabled: 0
+    path: Assets/dungeonse/Scenes/SampleScene.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
+  - enabled: 0
+    path: Assets/dungeonse/Scenes/TestScene.unity
+    guid: 28c2ca6a2bc358a4b9d4d3187399a401
+  - enabled: 1
+    path: Assets/dungeonse/Scenes/level2.unity
+    guid: 73dd822be61b3014cb229edf7b498cd7
+  - enabled: 1
+    path: Assets/dungeonse/Scenes/level3.unity
+    guid: 18dcb3344f97b084898012a6ed0b24e5
+  - enabled: 1
+    path: Assets/dungeonse/Scenes/level4.unity
+    guid: aca908c30977566409d89987303a5967
+  - enabled: 1
+    path: Assets/dungeonse/Scenes/open.unity
+    guid: 43b2701898b567b489b5f08ce386901a
   m_configObjects:
-    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+    com.unity.addressableassets: {fileID: 11400000, guid: cecdb304c58505645b0addae97839a16, type: 2}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: d14b6810e9f0ba94b8ca09469fddf538, type: 3}
+    com.unity.localization.addressable-group-rules: {fileID: 11400000, guid: 72ec5536486a36945af0a242d18a7c2b, type: 2}
+    com.unity.localization.settings: {fileID: 11400000, guid: 9e6757a5cc95de7418f063bb87c12e01, type: 2}
   m_UseUCBPForAssetBundles: 0

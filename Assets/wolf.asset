@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 581fdb9c5f22a8b4da1ebdc465266e5b, type: 3}
+  m_Name: wolf
+  m_EditorClassIdentifier: 
+  isBoss: 0
+  monsterName: Wolf
+  healthMonster: 5000
+  defenseMonster: 100
+  speedMonster: 3
+  damgeMonster: 10
+  spriteMonster: {fileID: 21300000, guid: f0777ececf718334d92dbed4330db67f, type: 3}
+  monsterIcon: {fileID: 21300000, guid: e0aca8423cecaa94c98bfd5da2cc1efa, type: 3}
+  monsterModel: {fileID: 6434763062416525553, guid: 0399361551b20564ba94b739b86ea9df, type: 3}

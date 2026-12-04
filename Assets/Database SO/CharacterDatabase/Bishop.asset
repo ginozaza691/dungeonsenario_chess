@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4137dfb065910614ea43c528cbfd1279, type: 3}
+  m_Name: Bishop
+  m_EditorClassIdentifier: 
+  chaIcon: {fileID: 21300000, guid: d18c92ee2542f0d4bafa252752d8347a, type: 3}
+  chaId: Cha_Bishop
+  chaModel: {fileID: 8037006320387499163, guid: 5c4df9270950e0548b6ae75de65a9d5a, type: 3}
+  chaName: Bishop
+  chaBaseHp: 1000
+  chaBaseDmg: 500
+  chaBaseDfs: 0
+  meleeSpeed: 1
+  walkSpeed: 8

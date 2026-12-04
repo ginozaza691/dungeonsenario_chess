@@ -1,0 +1,896 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Tilemaps;
+using UnityEngine.EventSystems;
+
+[System.Serializable]
+public class WalkablePathEntry
+{
+    [Tooltip("Prefab ของพื้นที่จะแสดงผล (ถ้าไม่ใส่ จะถือว่าเป็นช่องว่างแต่เดินได้)")]
+    public GameObject prefab;
+
+    [Tooltip("ตำแหน่ง X บนกระดาน")]
+    public int cellX = 0;
+
+    [Tooltip("ตำแหน่ง Y บนกระดาน")]
+    public int cellY = 0;
+}
+
+/// <summary>
+/// จัดการ GameObject บนกระดาน Chess Tilemap
+/// - วาง Piece ลงช่อง
+/// - คลิกเลือก Piece
+/// - แสดงช่องที่เดินได้ (Highlight)
+/// - ย้าย Piece ไปช่องที่เลือก
+/// </summary>
+public class ChessPieceManager : MonoBehaviour
+{
+    [Header("อ้างอิง Tilemap")]
+    [Tooltip("ลาก chessGround (Tilemap) มาใส่")]
+    public Tilemap boardTilemap;
+
+    [Header("Tile สำหรับ Highlight")]
+    [Tooltip("Tile สีเขียวแสดงช่องที่เดินได้ — ถ้าไม่ใส่จะสร้างอัตโนมัติ")]
+    public TileBase movableTile;
+    [Tooltip("Tile สีเหลืองแสดงช่องที่เลือกอยู่ — ถ้าไม่ใส่จะสร้างอัตโนมัติ")]
+    public TileBase selectedTile;
+    [Tooltip("Tile สีแดงแสดงช่องที่เดินไม่ได้ — ถ้าไม่ใส่จะสร้างอัตโนมัติ")]
+    public TileBase unwalkableTile;
+
+    [Header("พื้นที่เดินได้ (Walkable Path)")]
+    [Tooltip("ระบุ X, Y ของช่องที่อนุญาตให้เดินได้ พร้อมลาก Prefab บล็อกพื้นมาใส่ (ระบบจะเสกพื้นให้อัตโนมัติ)")]
+    public List<WalkablePathEntry> walkablePaths = new List<WalkablePathEntry>();
+
+    [Header("Tilemap แยกสำหรับ Highlight (สร้างอัตโนมัติได้)")]
+    [Tooltip("ลาก Tilemap Layer สำหรับแสดง Highlight — ถ้าไม่ใส่จะสร้างอัตโนมัติ")]
+    public Tilemap highlightTilemap;
+
+    [Header("ตั้งค่ากระดาน (0,0 = มุมล่างซ้าย)")]
+    public int boardMinX = 0;
+    public int boardMaxX = 7;
+    public int boardMinY = 0;
+    public int boardMaxY = 7;
+
+    // เก็บ Piece ที่อยู่แต่ละช่อง key = Vector2Int(x, y)
+    private Dictionary<Vector2Int, ChessPiece> pieceMap = new Dictionary<Vector2Int, ChessPiece>();
+
+    // ช่อง + Piece ที่กำลังเลือกอยู่
+    private ChessPiece selectedPiece = null;
+    private Vector2Int selectedCell;
+
+    // Tile สีที่สร้าง runtime
+    private TileBase runtimeMovableTile;
+    private TileBase runtimeSelectedTile;
+    private TileBase runtimeUnwalkableTile;
+
+    // Attack range highlight tiles (keyed by color hash)
+    private Dictionary<Color, TileBase> runtimeAttackTileCache = new Dictionary<Color, TileBase>();
+    // เก็บ cells ที่ highlight attack range อยู่ เพื่อ clear แยกได้
+    private List<Vector2Int> currentAttackHighlightCells = new List<Vector2Int>();
+
+    // เก็บข้อมูล movement highlight ปัจจุบัน (เพื่อ restore ตอน ClearAttackHighlight)
+    // เพราะ attack tile จะเขียนทับ movement tile บนช่องที่ซ้อนกัน — ถ้าไม่คืนค่า
+    // ช่องที่เดินได้และอยู่ในระยะ skill จะหายไปทั้งคู่ตอนยกเลิกสกิล
+    private bool hasMoveHighlight = false;
+    private Vector2Int currentSelectedCell;
+    private List<Vector2Int> currentMovableCells = new List<Vector2Int>();
+    private List<Vector2Int> currentUnwalkableCells = new List<Vector2Int>();
+
+    /// <summary>
+    /// สกิลที่กำลังถูกเลือกอยู่ (set โดย SkillButtonUI ตอนกดเลือกสกิล)
+    /// ใช้ใน AttackPiece เพื่อคำนวณดาเมจสกิล = BaseDamage ของ PlayerStatus × skillDamageMultiplier + skillDamageBonus
+    /// (null = กำลังโจมตีปกติ → ใช้ดาเมจจาก AttackManager ตามเดิม)
+    /// </summary>
+    [System.NonSerialized] public SkillDatabaseSO currentSelectedSkill;
+
+    private Camera mainCamera;
+
+    // นับลำดับหมากฝ่ายผู้เล่น (0,1,2,3) สำหรับผูกกับ Stamina Point
+    private int _playerPieceCounter = 0;
+
+    void Start()
+    {
+        mainCamera = Camera.main;
+        if (mainCamera == null) mainCamera = FindFirstObjectByType<Camera>();
+
+        // Auto-find boardTilemap ถ้าไม่ได้ Assign ใน Inspector
+        if (boardTilemap == null)
+        {
+            // หา Tilemap ที่มีชื่อ "chessGround" ก่อน
+            foreach (var tm in FindObjectsByType<Tilemap>(FindObjectsSortMode.None))
+            {
+                if (tm.name.ToLower().Contains("chessground") || tm.name.ToLower().Contains("chess"))
+                {
+                    boardTilemap = tm;
+                    Debug.Log($"[ChessPieceManager] Auto-found boardTilemap: {tm.name}");
+                    break;
+                }
+            }
+
+            // ถ้ายังไม่เจอ ใช้ Tilemap ตัวแรกที่เจอ
+            if (boardTilemap == null)
+            {
+                boardTilemap = FindFirstObjectByType<Tilemap>();
+                if (boardTilemap != null)
+                    Debug.Log($"[ChessPieceManager] Auto-found boardTilemap (fallback): {boardTilemap.name}");
+                else
+                    Debug.LogWarning("[ChessPieceManager] ไม่พบ Tilemap! Piece จะ Spawn ที่ตำแหน่ง fallback");
+            }
+        }
+
+        // สร้าง Highlight Tilemap อัตโนมัติถ้าไม่ได้ assign
+        if (highlightTilemap == null)
+        {
+            highlightTilemap = CreateHighlightLayer();
+        }
+        else
+        {
+            // ตรวจว่า highlightTilemap (assign จาก Inspector) อยู่ใต้ Grid เดียวกับ boardTilemap ไหม
+            // ถ้าไม่ cell coordinates จะ map ไปยัง world position ที่ต่างกัน → highlight ผิดตำแหน่ง
+            if (boardTilemap != null)
+            {
+                UnityEngine.Grid boardGrid = boardTilemap.GetComponentInParent<UnityEngine.Grid>();
+                UnityEngine.Grid hlGrid   = highlightTilemap.GetComponentInParent<UnityEngine.Grid>();
+                if (boardGrid != hlGrid)
+                    Debug.LogWarning("[ChessPieceManager] highlightTilemap ไม่ได้อยู่ใต้ Grid เดียวกับ boardTilemap → highlight อาจผิดตำแหน่ง! ให้วาง highlightTilemap ไว้ใต้ Grid เดียวกัน");
+            }
+        }
+
+        // สร้าง Tile runtime ถ้าไม่ได้ assign ใน Inspector
+        if (movableTile == null)
+            runtimeMovableTile = CreateColorTile(new Color(0.2f, 0.9f, 0.2f, 0.6f));
+        else
+            runtimeMovableTile = movableTile;
+
+        if (selectedTile == null)
+            runtimeSelectedTile = CreateColorTile(new Color(1f, 0.9f, 0.1f, 0.7f));
+        else
+            runtimeSelectedTile = selectedTile;
+
+        if (unwalkableTile == null)
+            runtimeUnwalkableTile = CreateColorTile(new Color(1f, 0.2f, 0.2f, 0.6f));
+        else
+            runtimeUnwalkableTile = unwalkableTile;
+
+        // วางบล็อกพื้นจาก walkablePaths
+        if (walkablePaths != null)
+        {
+            foreach (var path in walkablePaths)
+            {
+                if (path.prefab != null)
+                {
+                    Vector3 pos = CellToWorld(new Vector2Int(path.cellX, path.cellY));
+                    Instantiate(path.prefab, pos, Quaternion.identity, transform);
+                }
+            }
+        }
+    }
+
+    void Update()
+    {
+        if (Input.GetMouseButtonDown(0))
+            HandleClick();
+    }
+
+    public ChessPiece PlacePiece(GameObject prefabOrObject, int cellX, int cellY, bool isPlayer = true)
+    {
+        Vector2Int cell = new Vector2Int(cellX, cellY);
+
+        if (!IsInsideBoard(cell))
+        {
+            Debug.LogWarning($"[ChessPieceManager] ช่อง ({cellX},{cellY}) อยู่นอกกระดาน");
+            return null;
+        }
+
+        // ถ้าช่องนั้นมี Piece อยู่แล้ว ให้ทำลายก่อน
+        if (pieceMap.ContainsKey(cell))
+            RemovePiece(cell);
+
+        // คำนวณ World Position จากพิกัด Cell
+        Vector3 worldPos = CellToWorld(cell);
+
+        // Instantiate หรือวางตรงๆ
+        GameObject obj = Instantiate(prefabOrObject, worldPos, Quaternion.identity, transform);
+
+        // ติด Component ChessPiece เพื่อเก็บข้อมูล
+        ChessPiece piece = obj.GetComponent<ChessPiece>();
+        if (piece == null)
+            piece = obj.AddComponent<ChessPiece>();
+
+        piece.cell = cell;
+        piece.isPlayerPiece = isPlayer;
+        piece.manager = this;
+        piece.hasMovedThisTurn = false;
+        piece.hasUsedActionThisTurn = false;
+
+        // หมากฝ่ายผู้เล่นมี mana (ใช้ตอนใช้สกิล) + ค่าชาร์จ ultimate + ลำดับผู้เล่นสำหรับ stamina point
+        if (isPlayer)
+        {
+            if (obj.GetComponent<PlayerMana>() == null)
+                obj.AddComponent<PlayerMana>();
+
+            if (obj.GetComponent<UltimateCharge>() == null)
+                obj.AddComponent<UltimateCharge>();
+
+            piece.playerIndex = _playerPieceCounter++;
+        }
+        else
+        {
+            piece.playerIndex = -1;
+        }
+
+        pieceMap[cell] = piece;
+
+        return piece;
+    }
+
+    public List<ChessPiece> GetAllPieces()
+    {
+        return new System.Collections.Generic.List<ChessPiece>(pieceMap.Values);
+    }
+
+    /// <summary>
+    /// ลบ Piece ออกจากช่อง
+    /// </summary>
+    public void RemovePiece(Vector2Int cell)
+    {
+        if (pieceMap.TryGetValue(cell, out ChessPiece piece))
+        {
+            bool wasPlayer = piece != null && piece.isPlayerPiece;
+            if (piece != null) Destroy(piece.gameObject);
+            pieceMap.Remove(cell);
+
+            // ถ้าเป็นหมากผู้เล่น → อัปเดต UI stamina point (ซ่อน UI ถ้าไม่เหลือตัวละคร index นั้นแล้ว)
+            if (wasPlayer) StaminaPoint.Instance?.RefreshVisibility();
+        }
+    }
+
+    /// <summary>
+    /// ย้าย Piece ไปช่องใหม่ (ไม่เช็ค Rule — เพียงย้าย)
+    /// </summary>
+    public void MovePiece(ChessPiece piece, Vector2Int targetCell)
+    {
+        if (piece == null || !IsInsideBoard(targetCell)) return;
+
+        // หมากผู้เล่นใช้ stamina point ในการเดิน — ถ้าไม่พอให้เดินไม่ได้
+        if (piece.isPlayerPiece && StaminaPoint.Instance != null &&
+            !StaminaPoint.Instance.CanAfford(piece.playerIndex, 1))
+        {
+            Debug.Log($"[ChessPieceManager] {piece.name} stamina point ไม่พอ — เดินไม่ได้");
+            return;
+        }
+
+        // ถ้าช่องปลายทางมี Piece อยู่ให้กำจัดทิ้ง (กิน)
+        if (pieceMap.ContainsKey(targetCell))
+            RemovePiece(targetCell);
+
+        // อัปเดต Map
+        pieceMap.Remove(piece.cell);
+        piece.cell = targetCell;
+        pieceMap[targetCell] = piece;
+
+        // เคลื่อน GameObject
+        piece.transform.position = CellToWorld(targetCell);
+
+        ClearHighlight();
+        selectedPiece = null;
+        PieceStateManager.Instance.SetIDLE();
+        if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+
+        Debug.Log($"[ChessPieceManager] ย้าย Piece ไปช่อง {targetCell}");
+
+        // เดิน 1 ครั้งใช้ stamina point 1 point (เฉพาะหมากฝ่ายผู้เล่น)
+        if (piece.isPlayerPiece)
+            StaminaPoint.Instance?.RemoveStaminaPoint(piece.playerIndex, 1);
+
+        if (ChessTurnManager.Instance != null)
+        {
+            ChessTurnManager.Instance.OnPieceMoved(piece);
+        }
+    }
+
+    /// <summary>
+    /// ดึง Piece ที่อยู่ในช่องนั้น (null ถ้าว่าง)
+    /// </summary>
+    public ChessPiece GetPieceAt(Vector2Int cell)
+    {
+        pieceMap.TryGetValue(cell, out ChessPiece piece);
+        return piece;
+    }
+
+    /// <summary>
+    /// แปลงพิกัด Cell เป็น World Position (จุดกลางช่อง)
+    /// </summary>
+    public Vector3 CellToWorld(Vector2Int cell)
+    {
+        if (boardTilemap != null)
+            return boardTilemap.GetCellCenterWorld(new Vector3Int(cell.x, cell.y, 0));
+
+        // Fallback ถ้าไม่มี Tilemap
+        return new Vector3(cell.x + 0.5f, cell.y + 0.5f, 0);
+    }
+
+    /// <summary>
+    /// แปลง World Position เป็นพิกัด Cell
+    /// </summary>
+    public Vector2Int WorldToCell(Vector3 worldPos)
+    {
+        if (boardTilemap != null)
+        {
+            Vector3Int cell3 = boardTilemap.WorldToCell(worldPos);
+            return new Vector2Int(cell3.x, cell3.y);
+        }
+        return new Vector2Int(Mathf.FloorToInt(worldPos.x), Mathf.FloorToInt(worldPos.y));
+    }
+
+    public bool IsInsideBoard(Vector2Int cell)
+    {
+        return cell.x >= boardMinX && cell.x <= boardMaxX &&
+               cell.y >= boardMinY && cell.y <= boardMaxY;
+    }
+
+    public bool IsCellEmpty(Vector2Int cell) => !pieceMap.ContainsKey(cell);
+
+    public bool IsWalkablePath(Vector2Int cell)
+    {
+        if (walkablePaths == null || walkablePaths.Count == 0) return true; // ถ้าไม่ได้ใส่เลย ให้อนุโลมเดินได้หมดตามขนาดกระดาน
+        
+        foreach (var path in walkablePaths)
+        {
+            if (path.cellX == cell.x && path.cellY == cell.y)
+                return true;
+        }
+        return false;
+    }
+
+    // ─────────────────────────────────────────
+    //  Highlight
+    // ─────────────────────────────────────────
+
+    /// <summary>
+    /// แสดง Highlight บนช่องที่ระบุ (List ของ Vector2Int)
+    /// </summary>
+    public void ShowHighlight(Vector2Int selected, List<Vector2Int> movableCells, List<Vector2Int> unwalkableCells = null)
+    {
+        ClearHighlight();
+
+        if (highlightTilemap == null) return;
+
+        // บันทึก state ของ movement highlight ไว้เพื่อ restore ภายหลัง
+        hasMoveHighlight = true;
+        currentSelectedCell = selected;
+        currentMovableCells.Clear();
+        if (movableCells != null) currentMovableCells.AddRange(movableCells);
+        currentUnwalkableCells.Clear();
+        if (unwalkableCells != null) currentUnwalkableCells.AddRange(unwalkableCells);
+
+        // ช่องที่เลือก
+        highlightTilemap.SetTile(new Vector3Int(selected.x, selected.y, 0), runtimeSelectedTile);
+
+        // ช่องที่เดินได้
+        if (movableCells != null)
+        {
+            foreach (var cell in movableCells)
+                highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), runtimeMovableTile);
+        }
+
+        // ช่องอุปสรรคที่เดินไม่ได้
+        if (unwalkableCells != null)
+        {
+            foreach (var cell in unwalkableCells)
+                highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), runtimeUnwalkableTile);
+        }
+    }
+
+    public void ClearHighlight()
+    {
+        if (highlightTilemap != null)
+            highlightTilemap.ClearAllTiles();
+        // Sync attack highlight list เนื่องจาก ClearAllTiles ลบทุก tile รวมถึง attack range
+        currentAttackHighlightCells.Clear();
+
+        // เคลียร์ movement highlight state ที่บันทึกไว้
+        hasMoveHighlight = false;
+        currentMovableCells.Clear();
+        currentUnwalkableCells.Clear();
+
+        // ไม่มีหมากถูกเลือกแล้ว → เคลียร์ไฮไลต์ UI ของผู้เล่นที่เคยเลือก
+        PlayerUIHighlight.Instance?.ClearHighlight();
+    }
+
+    // ─────────────────────────────────────────
+    //  Click Handler
+    // ─────────────────────────────────────────
+
+    private void HandleClick()
+    {
+        if (mainCamera == null) return;
+
+        // ถ้าคลิกอยู่บน UI Element (เช่น ปุ่ม Skill) ให้หยุด ไม่ deselect piece
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+
+        if (ChessTurnManager.Instance != null && !ChessTurnManager.Instance.isPlayerTurn) return;
+
+        Vector3 worldPos = mainCamera.ScreenToWorldPoint(Input.mousePosition);
+        worldPos.z = 0;
+        Vector2Int clickedCell = WorldToCell(worldPos);
+
+        if (!IsInsideBoard(clickedCell))
+        {
+            // คลิกนอกกระดาน → deselect
+            ClearHighlight();
+            selectedPiece = null;
+            PieceStateManager.Instance.SetIDLE();
+            if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+            return;
+        }
+
+        ChessPiece clickedPiece = GetPieceAt(clickedCell);
+
+        if (selectedPiece != null)
+        {
+            // 1. คลิกช่องเดิม → ยกเลิกเลือก
+            if (clickedCell == selectedCell)
+            {
+                ClearHighlight();
+                selectedPiece = null;
+                PieceStateManager.Instance.SetIDLE();
+                if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+            }
+            // 2. คลิก Piece ฝ่ายเดียวกัน → เปลี่ยนไปเลือก Piece ใหม่เสมอ
+            else if (clickedPiece != null && clickedPiece.isPlayerPiece == selectedPiece.isPlayerPiece)
+            {
+                if (!clickedPiece.hasMovedThisTurn)
+                {
+                    SelectPiece(clickedPiece);
+                }
+            }
+            // 3. สถานะ ATK และคลิกศัตรูที่อยู่ในระยะโจมตีตาม AttackStyle (highlight ระยะสกิล) เท่านั้น → โจมตี
+            //    (ไม่ใช้ CanMoveTo เพราะจะทำให้ตีศัตรูที่อยู่นอก attack style ได้ เช่น Pawn ตีบล็อกตรงหน้าแทนแนวทแยง)
+            else if (PieceStateManager.Instance.IsATK && clickedPiece != null && !clickedPiece.isPlayerPiece &&
+                     currentAttackHighlightCells.Contains(clickedCell))
+            {
+                AttackPiece(selectedPiece, clickedPiece);
+            }
+            // 4. สถานะ IDLE และคลิกช่องว่างในระยะเดิน → เดินปกติ
+            else if (PieceStateManager.Instance.IsIDLE && clickedPiece == null && selectedPiece.CanMoveTo(clickedCell))
+            {
+                MovePiece(selectedPiece, clickedCell);
+            }
+            // 5. สถานะ ATK แต่คลิกพื้นที่อื่นที่ไม่ใช่ศัตรูในระยะ → ไม่ทำอะไร (ป้องกันการเดินผิดพลาด)
+            else if (PieceStateManager.Instance.IsATK)
+            {
+                Debug.Log("[ChessPieceManager] State ATK แต่เป้าหมายไม่ใช่ศัตรูในระยะ — ไม่ดำเนินการ");
+            }
+            // 6. คลิกช่องที่เดินไม่ได้ / อยู่นอกระยะ → deselect
+            else
+            {
+                ClearHighlight();
+                selectedPiece = null;
+                PieceStateManager.Instance.SetIDLE();
+                if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+            }
+        }
+        else
+        {
+            // ยังไม่มี Piece ที่เลือก
+            if (clickedPiece != null && clickedPiece.isPlayerPiece && !clickedPiece.hasMovedThisTurn)
+                SelectPiece(clickedPiece);
+        }
+    }
+
+    private void SelectPiece(ChessPiece piece)
+    {
+        if (piece == null) return;
+
+        selectedPiece = piece;
+        selectedCell = piece.cell;
+
+        // ทุกครั้งที่เลือก Piece ใหม่ รีเซ็ต state เป็น IDLE
+        PieceStateManager.Instance.SetIDLE();
+
+        piece.CalculateMoves(out List<Vector2Int> moves, out List<Vector2Int> unwalkable);
+        ShowHighlight(piece.cell, moves, unwalkable);
+
+        Debug.Log($"[ChessPieceManager] เลือก Piece ที่ช่อง {piece.cell} | เดินได้ {moves.Count} ช่อง");
+
+        // Clear attack range highlight เมื่อเปลี่ยน piece
+        ClearAttackHighlight();
+
+        // ไฮไลต์ UI ทั้งหมด (พอร์ตเทรต/เลือด/mana/stamina) ของผู้เล่นที่ถูกเลือก
+        PlayerUIHighlight.Instance?.SetHighlight(piece.playerIndex);
+
+        // อัปเดต SkillUI ตาม SkillHolder ของ piece ที่เลือก
+        if (SkillUIManager.Instance != null)
+        {
+            SkillHolder holder = piece.GetComponent<SkillHolder>();
+            SkillUIManager.Instance.UpdateSkillUI(holder);
+        }
+    }
+
+    // ─────────────────────────────────────────
+    //  Attack Logic
+    // ─────────────────────────────────────────
+
+    /// <summary>
+    /// หา index ของสกิลที่กำลังเลือก (0=Normal, 1=Skill2, 2=Ultimate)
+    /// ใช้เทียบ currentSelectedSkill กับ SkillHolder ของหมากที่โจมตี
+    /// </summary>
+    private int ResolveSkillIndex(ChessPiece attacker)
+    {
+        // currentSelectedSkill == null → Normal Attack (ปุ่ม normal ใช้ AttackStyle)
+        if (currentSelectedSkill == null) return 0;
+
+        SkillHolder holder = attacker.GetComponent<SkillHolder>();
+        if (holder != null)
+        {
+            if (currentSelectedSkill == holder.skill2) return 1;
+            if (currentSelectedSkill == holder.ultimate) return 2;
+
+            // สกิลประจำตัว fallback: ตัวละครที่ยังไม่ได้ตั้ง skill2 จะใช้ normalAttack SO
+            if (currentSelectedSkill == holder.normalAttack) return 1;
+        }
+
+        return 0;
+    }
+
+    public void AttackPiece(ChessPiece attacker, ChessPiece target)
+    {
+        if (attacker == null || target == null) return;
+
+        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill2, 2=Ultimate)
+        int skillIndex = ResolveSkillIndex(attacker);
+
+        // เช็ค mana ก่อนใช้สกิล (ถ้า mana ไม่พอและเปิด prevent ไว้ → ยกเลิก)
+        PlayerMana attackerMana = attacker.GetComponent<PlayerMana>();
+        if (attackerMana != null && !attackerMana.CanUseSkill(skillIndex))
+        {
+            Debug.Log($"[ChessPieceManager] {attacker.name} mana ไม่พอสำหรับสกิล index {skillIndex} — ยกเลิก");
+            return;
+        }
+
+        // 1. คำนวณดาเมจ
+        float damage = 10f; // Default fallback
+        AttackManager atk = attacker.GetComponent<AttackManager>();
+        if (atk != null) damage = atk.GetFinalDamage();
+
+        // ถ้ากำลังใช้สกิล (มีปุ่มสกิลถูกเลือก) → ดาเมจสกิล = BaseDamage ของ PlayerStatus × skillDamageMultiplier + skillDamageBonus
+        if (currentSelectedSkill != null)
+        {
+            if (atk != null && atk.playerStatus_Chess != null)
+            {
+                float baseDmg = atk.playerStatus_Chess.BaseDamage;
+                damage = (baseDmg * currentSelectedSkill.skillDamageMultiplier) + currentSelectedSkill.skillDamageBonus;
+            }
+            else
+            {
+                // Fallback ถ้าหา PlayerStatus ไม่เจอ → ใช้ดาเมจปกติ (ที่คำนวณไว้แล้ว) เป็น base
+                damage = (damage * currentSelectedSkill.skillDamageMultiplier) + currentSelectedSkill.skillDamageBonus;
+            }
+            Debug.Log($"[ChessPieceManager] {attacker.name} ใช้สกิล '{currentSelectedSkill.skillName}' โจมตี {target.name} ด้วยดาเมจ {damage}");
+        }
+        else
+        {
+            Debug.Log($"[ChessPieceManager] {attacker.name} โจมตีปกติ {target.name} ด้วยดาเมจ {damage}");
+        }
+
+        // 2. เสกเอฟเฟกต์ของสกิล (แสง/เลเซอร์/แอนิเมชันโจมตี) ตาม effectPrefab ใน SkillDatabaseSO
+        //    เสกก่อน knockback เพื่อให้เอฟเฟกต์หันไปหาตำแหน่งเป้าหมายเดิม
+        SpawnSkillEffect(attacker, target, skillIndex);
+
+        // 3. ทำให้กระเด็น 1 บล็อกไปทางตรงข้าม (คำนวณทิศทางกระเด็น)
+        Vector2Int dir = target.cell - attacker.cell;
+        int pushX = dir.x == 0 ? 0 : (int)Mathf.Sign(dir.x);
+        int pushY = dir.y == 0 ? 0 : (int)Mathf.Sign(dir.y);
+        
+        Vector2Int knockbackCell = target.cell + new Vector2Int(pushX, pushY);
+
+        if (IsInsideBoard(knockbackCell) && IsWalkablePath(knockbackCell) && IsCellEmpty(knockbackCell))
+        {
+            // ย้ายเป้าหมายไปยัง knockbackCell
+            pieceMap.Remove(target.cell);
+            target.cell = knockbackCell;
+            pieceMap[knockbackCell] = target;
+            target.transform.position = CellToWorld(knockbackCell);
+            Debug.Log($"[ChessPieceManager] เป้าหมายกระเด็นไปที่ {knockbackCell}");
+        }
+        else
+        {
+            Debug.Log($"[ChessPieceManager] เป้าหมายกระเด็นไม่ได้ (ติดขอบ/สิ่งกีดขวาง/มีคนอยู่) ที่ {knockbackCell}");
+        }
+
+        // 4. ลดเลือด Target
+        bool isDead = false;
+        MonsterHealthBar mhb = target.GetComponent<MonsterHealthBar>();
+        if (mhb != null)
+        {
+            mhb.takingDamage(damage);
+            if (mhb.healthAmount <= 0) isDead = true;
+        }
+        else
+        {
+            PlayerStatus_chess targetStatus = target.GetComponent<PlayerStatus_chess>();
+            if (targetStatus != null)
+            {
+                targetStatus.TakeDamage(damage);
+                if (targetStatus.IsDead()) isDead = true;
+            }
+            else
+            {
+                isDead = true; // ไม่มีหลอดเลือด ถือว่าตาย
+            }
+        }
+
+        if (isDead)
+        {
+            RemovePiece(target.cell);
+        }
+
+        // หัก mana ของสกิลที่ใช้
+        attackerMana?.ConsumeForSkill(skillIndex);
+
+        // ชาร์จ ultimate: ใช้ Skill ประจำตัว +25% / ใช้ Ultimate แล้วรีเซ็ต
+        UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
+        if (skillIndex == 1)
+            attackerCharge?.AddSkillCharge();
+        else if (skillIndex == 2)
+            attackerCharge?.ConsumeUltimate();
+
+        // 5. จบเทิร์น หรือซ่อน highlight
+        ClearHighlight();
+        selectedPiece = null;
+        PieceStateManager.Instance.SetIDLE();
+        if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+
+        // โจมตีปกติ (index 0) = ใช้ action → ล็อกปุ่ม action ของหมากตัวนี้จนถึงเทิร์นผู้เล่นถัดไป
+        if (skillIndex == 0 && SkillUIManager.Instance != null)
+            SkillUIManager.Instance.NotifyActionUsed(attacker);
+
+        if (ChessTurnManager.Instance != null)
+        {
+            ChessTurnManager.Instance.OnPieceMoved(attacker); // สั่งสลับเทิร์น
+        }
+    }
+
+    /// <summary>
+    /// เสกเอฟเฟกต์ของสกิลที่ใช้ (0=Normal จาก holder.normalAttack, 1=Skill2, 2=Ultimate)
+    /// ค่าตำแหน่ง/การหมุน/อายุ มาจาก SkillDatabaseSO.effect* ทั้งหมด
+    /// </summary>
+    private void SpawnSkillEffect(ChessPiece attacker, ChessPiece target, int skillIndex)
+    {
+        SkillHolder holder = attacker.GetComponent<SkillHolder>();
+        if (holder == null) return;
+
+        SkillDatabaseSO usedSkill;
+        switch (skillIndex)
+        {
+            case 1: usedSkill = holder.skill2 != null ? holder.skill2 : holder.normalAttack; break;
+            case 2: usedSkill = holder.ultimate; break;
+            default: usedSkill = holder.normalAttack; break;
+        }
+
+        if (usedSkill == null || usedSkill.effectPrefab == null) return;
+
+        // ใช้ CellToWorld เพื่อให้ตรงกับพิกัดกระดานจริง (ไม่ขึ้นกับ transform ของ manager)
+        ChessSkillEffectSpawner.Spawn(usedSkill, CellToWorld(attacker.cell), CellToWorld(target.cell), attacker.gameObject, target.gameObject);
+    }
+
+    // ─────────────────────────────────────────
+    //  Getters สำหรับ external scripts
+    // ─────────────────────────────────────────
+
+    /// <summary>
+    /// คืนค่า Piece ที่กำลังถูกเลือกอยู่ (null ถ้าไม่มี)
+    /// </summary>
+    public ChessPiece GetSelectedPiece() => selectedPiece;
+
+    // ─────────────────────────────────────────
+    //  Attack Range Highlight
+    // ─────────────────────────────────────────
+
+    /// <summary>
+    /// แสดง highlight ช่องที่ skill ตีถึง จากตำแหน่ง caster
+    /// </summary>
+    public void ShowAttackRangeHighlight(Vector2Int casterCell, Vector2Int[] offsets, Color color)
+    {
+        ClearAttackHighlight();
+        if (highlightTilemap == null || offsets == null) return;
+
+        // สร้าง/หา tile สีตาม color
+        if (!runtimeAttackTileCache.TryGetValue(color, out TileBase attackTile))
+        {
+            attackTile = CreateColorTile(color);
+            runtimeAttackTileCache[color] = attackTile;
+        }
+
+        foreach (var offset in offsets)
+        {
+            Vector2Int target = casterCell + offset;
+            if (!IsInsideBoard(target)) continue;
+            highlightTilemap.SetTile(new Vector3Int(target.x, target.y, 0), attackTile);
+            currentAttackHighlightCells.Add(target);
+        }
+    }
+
+    /// <summary>
+    /// ลบ highlight attack range ออก (คืนค่า movement highlight ปกติ)
+    /// </summary>
+    public void ClearAttackHighlight()
+    {
+        if (highlightTilemap == null) return;
+        foreach (var cell in currentAttackHighlightCells)
+        {
+            if (hasMoveHighlight)
+            {
+                // คืนค่า movement highlight เดิมที่ถูก attack tile เขียนทับไว้
+                if (cell == currentSelectedCell)
+                    highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), runtimeSelectedTile);
+                else if (currentMovableCells.Contains(cell))
+                    highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), runtimeMovableTile);
+                else if (currentUnwalkableCells.Contains(cell))
+                    highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), runtimeUnwalkableTile);
+                else
+                    highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), null);
+            }
+            else
+            {
+                highlightTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), null);
+            }
+        }
+        currentAttackHighlightCells.Clear();
+    }
+
+    /// <summary>
+    /// แสดง highlight จาก AttackStyle ของ AttackManager (ใช้สำหรับปุ่ม Normal Attack)
+    /// </summary>
+    public void ShowAttackRangeByStyle(Vector2Int casterCell, AttackManager.AttackStyle style, Color color)
+    {
+        Vector2Int[] offsets = GetAttackStyleOffsets(style);
+        if (offsets == null || offsets.Length == 0) return;
+        ShowAttackRangeHighlight(casterCell, offsets, color);
+    }
+
+    /// <summary>
+    /// แปลง AttackStyle เป็น array ของ offsets สำหรับ highlight บนกระดาน
+    /// </summary>
+    public Vector2Int[] GetAttackStyleOffsets(AttackManager.AttackStyle style)
+    {
+        switch (style)
+        {
+            case AttackManager.AttackStyle.Pawn:
+                // โจมตีแนวทแยงข้างหน้า 1 ช่อง (ซ้าย-ขวา บน)
+                return new Vector2Int[] { new Vector2Int(-1, 1), new Vector2Int(1, 1) };
+
+            case AttackManager.AttackStyle.Rook:
+            {
+                // แนวตรงทุกช่องในกระดาน (แนวนอน + แนวตั้ง)
+                var list = new System.Collections.Generic.List<Vector2Int>();
+                for (int d = 1; d <= 8; d++)
+                {
+                    list.Add(new Vector2Int(d, 0));
+                    list.Add(new Vector2Int(-d, 0));
+                    list.Add(new Vector2Int(0, d));
+                    list.Add(new Vector2Int(0, -d));
+                }
+                return list.ToArray();
+            }
+
+            case AttackManager.AttackStyle.Bishop:
+            {
+                // แนวทแยงทุกช่อง
+                var list = new System.Collections.Generic.List<Vector2Int>();
+                for (int d = 1; d <= 8; d++)
+                {
+                    list.Add(new Vector2Int(d, d));
+                    list.Add(new Vector2Int(-d, d));
+                    list.Add(new Vector2Int(d, -d));
+                    list.Add(new Vector2Int(-d, -d));
+                }
+                return list.ToArray();
+            }
+
+            case AttackManager.AttackStyle.Knight:
+                // รูป L
+                return new Vector2Int[]
+                {
+                    new Vector2Int(2, 1), new Vector2Int(2, -1),
+                    new Vector2Int(-2, 1), new Vector2Int(-2, -1),
+                    new Vector2Int(1, 2), new Vector2Int(-1, 2),
+                    new Vector2Int(1, -2), new Vector2Int(-1, -2),
+                };
+
+            case AttackManager.AttackStyle.Queen:
+            {
+                // ทุกทิศทาง ไม่จำกัดช่อง (Rook + Bishop)
+                var list = new System.Collections.Generic.List<Vector2Int>();
+                for (int d = 1; d <= 8; d++)
+                {
+                    list.Add(new Vector2Int(d, 0));
+                    list.Add(new Vector2Int(-d, 0));
+                    list.Add(new Vector2Int(0, d));
+                    list.Add(new Vector2Int(0, -d));
+                    list.Add(new Vector2Int(d, d));
+                    list.Add(new Vector2Int(-d, d));
+                    list.Add(new Vector2Int(d, -d));
+                    list.Add(new Vector2Int(-d, -d));
+                }
+                return list.ToArray();
+            }
+
+            case AttackManager.AttackStyle.King:
+                // รอบตัว 1 ช่อง
+                return new Vector2Int[]
+                {
+                    new Vector2Int(1, 0), new Vector2Int(-1, 0),
+                    new Vector2Int(0, 1), new Vector2Int(0, -1),
+                    new Vector2Int(1, 1), new Vector2Int(-1, 1),
+                    new Vector2Int(1, -1), new Vector2Int(-1, -1),
+                };
+
+            default:
+                return new Vector2Int[0];
+        }
+    }
+
+    // ─────────────────────────────────────────
+    //  Helper สร้าง Runtime Tile / Layer
+    // ─────────────────────────────────────────
+
+    private Tilemap CreateHighlightLayer()
+    {
+        GameObject go = new GameObject("HighlightLayer");
+
+        // ต้อง parent ไว้ใต้ Grid component เดียวกับ boardTilemap
+        // เพื่อให้ cell coordinates (Vector3Int) map ไปยัง world position เดียวกัน
+        Transform highlightParent = transform; // fallback
+        if (boardTilemap != null)
+        {
+            // หา Grid ที่ boardTilemap อยู่ใต้
+            UnityEngine.Grid parentGrid = boardTilemap.GetComponentInParent<UnityEngine.Grid>();
+            if (parentGrid != null)
+                highlightParent = parentGrid.transform;
+            else
+                highlightParent = boardTilemap.transform.parent != null
+                    ? boardTilemap.transform.parent
+                    : transform;
+        }
+
+        go.transform.SetParent(highlightParent);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one;
+
+        Tilemap tm = go.AddComponent<Tilemap>();
+        TilemapRenderer tr = go.AddComponent<TilemapRenderer>();
+
+        // ใช้ sortingLayerName และ sortingOrder เดียวกับ boardTilemap เพื่อให้แน่ใจว่า render อยู่บน
+        TilemapRenderer boardRenderer = boardTilemap != null ? boardTilemap.GetComponent<TilemapRenderer>() : null;
+        if (boardRenderer != null)
+        {
+            tr.sortingLayerID = boardRenderer.sortingLayerID;
+            tr.sortingOrder = boardRenderer.sortingOrder + 1;
+        }
+        else
+        {
+            tr.sortingOrder = 1;
+        }
+
+        return tm;
+    }
+
+    private TileBase CreateColorTile(Color color)
+    {
+        Texture2D tex = new Texture2D(64, 64);
+        Color[] pixels = new Color[64 * 64];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = color;
+        tex.SetPixels(pixels);
+        tex.Apply();
+
+        Sprite spr = Sprite.Create(tex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 64);
+
+        var tile = ScriptableObject.CreateInstance<Tile>();
+        tile.sprite = spr;
+        tile.color = Color.white;
+        return tile;
+    }
+}

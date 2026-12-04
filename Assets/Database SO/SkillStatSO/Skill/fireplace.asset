@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40a2c13484b58ff4f9d69d816fafe72b, type: 3}
+  m_Name: fireplace
+  m_EditorClassIdentifier: 
+  skillName: fireplace
+  skillIcon: {fileID: 21300000, guid: dd8caff06ab9a4242b5cd61720d03ab6, type: 3}
+  skillHP: 0
+  skillDamge: 50
+  skillDefense: 0
+  skillObj: {fileID: 8780426207411820951, guid: 4213fe271cd185b42b7757c47b49bf84, type: 3}
+  ultimate: 0

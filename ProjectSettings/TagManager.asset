@@ -3,7 +3,11 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 2
-  tags: []
+  tags:
+  - Enemy
+  - weapon
+  - notTarget
+  - platform
   layers:
   - Default
   - TransparentFX
@@ -11,15 +15,15 @@ TagManager:
   - 
   - Water
   - UI
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Ground
+  - Wall
+  - Entity
+  - player
+  - bullet
+  - notTarget
+  - bg
+  - platform
+  - checkbox
   - 
   - 
   - 
@@ -38,6 +42,9 @@ TagManager:
   - 
   - 
   m_SortingLayers:
+  - name: backgrounnd
+    uniqueID: 31103293
+    locked: 0
   - name: Default
     uniqueID: 0
     locked: 0

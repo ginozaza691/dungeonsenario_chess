@@ -1,0 +1,59 @@
+using System.Collections;
+using System.Collections.Generic;
+using Unity.VisualScripting;
+using UnityEngine;
+
+[CreateAssetMenu]
+public class SkillDatabaseSO : ScriptableObject
+{
+   public string skillName;
+   public Sprite skillIcon;
+
+   [Tooltip("Prefab เอฟเฟกต์ของโหมดเดินสำรวจ")]
+   public GameObject skillObj;
+
+   public bool ultimate;
+
+   [Header("Attack Range")]
+   [Tooltip("ระบุ offset X,Y ของช่องที่ skill ตีถึง")]
+   public Vector2Int[] attackRange;
+
+   [Tooltip("สีที่ใช้ highlight ช่องที่ตีถึง")]
+   public Color attackRangeColor = new Color(1f, 0.2f, 0.2f, 0.7f);
+
+   [Header("Skill Damage")]
+   [Tooltip("ตัวคูณดาเมจของสกิล")]
+   public float skillDamageMultiplier = 1f;
+   [Tooltip("ค่า flat bonus ที่บวกเพิ่มหลังคูณแล้ว")]
+   public float skillDamageBonus = 0f;
+
+   [Header("Effect")]
+   [Tooltip("เว้นว่าง = ไม่เสกเอฟเฟกต์")]
+   public GameObject effectPrefab;
+
+   [Tooltip("จุดเกิดเอฟเฟกต์")]
+   public SkillEffectAnchor effectAnchor = SkillEffectAnchor.Caster;
+
+   [Tooltip("ตำแหน่งชดเชยจากจุดเกิด")]
+   public Vector3 effectOffset = Vector3.zero;
+
+   [Tooltip("หมุนเอฟเฟกต์ให้หันไปทางเป้าหมาย")]
+   public bool effectFaceTarget = true;
+
+   [Tooltip("ยืดขนาดแกน X ตามระยะห่างถึงเป้าหมาย")]
+   public bool effectStretchToTarget = false;
+
+   [Tooltip("สเกลของเอฟเฟกต์")]
+   public float effectScale = 1f;
+
+   [Tooltip("เวลาก่อนลบเอฟเฟกต์อัตโนมัติ")]
+   public float effectLifetime = 1.5f;
+}
+
+/// <summary>จุดเกิดเอฟเฟกต์สกิลบนกระดาน Chess</summary>
+public enum SkillEffectAnchor
+{
+   Caster,
+   Target,
+   Midpoint
+}

@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40a2c13484b58ff4f9d69d816fafe72b, type: 3}
+  m_Name: BishopAttack
+  m_EditorClassIdentifier: 
+  skillName: BishopAttack
+  skillIcon: {fileID: 21300000, guid: bd5c958adb4ab1f48920ad7080ad621b, type: 3}
+  skillObj: {fileID: 0}
+  ultimate: 0
+  attackRange: []
+  attackRangeColor: {r: 1, g: 0.2, b: 0.2, a: 0.7}
+  skillDamageMultiplier: 1
+  skillDamageBonus: 0
+  effectPrefab: {fileID: 7326898235072880663, guid: 109964f797e9cce47b7f88b7e9b48955, type: 3}
+  effectAnchor: 1
+  effectOffset: {x: 0, y: 0, z: 0}
+  effectFaceTarget: 0
+  effectStretchToTarget: 0
+  effectScale: 1
+  effectLifetime: 1.5
