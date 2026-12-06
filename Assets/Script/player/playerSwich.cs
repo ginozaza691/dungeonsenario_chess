@@ -107,7 +107,8 @@ public class playerSwich : MonoBehaviour
     }
     void Update()
     {
-        HealthPotionManager.Instance.healthBarUpdate();
+        if (partyMembers.Count == 0) return;
+        HealthPotionManager.Instance?.healthBarUpdate();
         keboradcheck();
 
         // 🌟 1. สร้างตัวแปรนับจำนวนคนตาย โดยให้เริ่มนับจาก 0 ใหม่ทุกเฟรม
@@ -125,28 +126,8 @@ public class playerSwich : MonoBehaviour
             }
         }
 
-        string currentScene = SceneManager.GetActiveScene().name;
-
-// 🌟 เช็คว่าตัวละครตายหมดหรือยัง
-if (currentDeadCount >= countplayer && countplayer > 0)
-{
-    if (currentScene == "level1")
-    {
-        level1_1State.Instance.currentState = level1_1State_.End;
+        // shortcut: death-check removed — old level states no longer exist, re-add when new game-over flow is built
     }
-    else if (currentScene == "level2")
-    {
-        level2State.Instance.currentState = level2State_.end;
-    }
-    else if (currentScene == "level3")
-    {
-        level3State.Instance.currentState3 = level3State_ds.end3;
-    }
-    else if (currentScene == "level4")
-    {
-        level4.Instance.CurrentState = level4_.End;
-    }
-}}
         
    // เปลี่ยนจาก void เป็น bool เพื่อให้มันตอบกลับมาว่าสลับสำเร็จไหม
     public bool playerSwicth()

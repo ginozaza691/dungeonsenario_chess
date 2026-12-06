@@ -11,6 +11,7 @@
 - **English Only for AGENTS.md**: All content in this AGENTS.md file must be strictly written in English, with the sole exception of exact file names.
 - **Avoid Token-Heavy Git Commands**: Do NOT run `git diff` or `git log` on large/binary files (prefabs, scenes, assets). These produce massive output and waste tokens. Prefer targeted checks like `Select-String` to narrow output, or skip git verification entirely for prefab changes — trust Unity MCP logs instead.
 - **if new .cs file get create or access make a path file at Projecte Path**
+- **Play-Test Before Done**: After fixing or adding code, enter Play Mode via Unity MCP (`manage_editor` start play), read the console for runtime errors/warnings, identify the root cause of each, and fix them before marking the task as done. Stop play mode afterwards.
 ---
 
 # Project Context
@@ -70,3 +71,5 @@ Paths for shared scripts used by more than one scene. Scene-specific paths are l
 - `PlayerStatus.cs` path `G:\dungeon-scenario1\Assets\Script\player`
 - `GameSaveManager.cs` path `G:\dungeon-scenario1\Assets\Script`
 - `SkillHolder.cs` path `G:\dungeon-scenario1\Assets\Script\skill`
+- `ChessHealthUI.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\UI`
+- `money.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\player`

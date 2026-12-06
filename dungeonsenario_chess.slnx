@@ -1,2 +1,9 @@
 ﻿<Solution>
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="AstarPathfindingProject.csproj" />
+  <Project Path="Assembly-CSharp-firstpass.csproj" />
+  <Project Path="PackageToolsEditor.csproj" />
+  <Project Path="AstarPathfindingProjectEditor.csproj" />
+  <Project Path="Assembly-CSharp-Editor-firstpass.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
 </Solution>

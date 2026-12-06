@@ -110,6 +110,58 @@ public class ChessSetup : MonoBehaviour
         {
             Debug.LogWarning("[ChessSetup] pieceSpawnList และ enemySpawnList ว่างเปล่า และไม่ได้เปิด useDefaultSetupIfEmpty");
         }
+
+        // ลงทะเบียนตัวละครผู้เล่นที่ spawn แล้วกับ playerSwich + เริ่ม health bar
+        RegisterPlayersAfterSpawn();
+    }
+
+    private void RegisterPlayersAfterSpawn()
+    {
+        if (playerGroup == null || playerSwich.Instance == null) return;
+
+        var ps = playerSwich.Instance;
+        ps.partyMembers.Clear();
+        foreach (Transform child in playerGroup)
+            ps.partyMembers.Add(child.gameObject);
+
+        ps.countplayer = ps.partyMembers.Count;
+
+        if (ps.countplayer > 0)
+        {
+            ps.player = ps.partyMembers[0];
+            ps.playerMovement = ps.player.GetComponent<PlayerMovement>();
+            ps.playerAttack = ps.player.GetComponent<playerAttack>();
+            ps.playerTranform = ps.player.transform;
+        }
+        if (ps.countplayer > 1)
+        {
+            ps.player1 = ps.partyMembers[1];
+            ps.playerMovement1 = ps.player1.GetComponent<PlayerMovement>();
+            ps.playerAttack1 = ps.player1.GetComponent<playerAttack>();
+            ps.playerTranform1 = ps.player1.transform;
+        }
+        if (ps.countplayer > 2)
+        {
+            ps.player2 = ps.partyMembers[2];
+            ps.playerMovement2 = ps.player2.GetComponent<PlayerMovement>();
+            ps.playerAttack2 = ps.player2.GetComponent<playerAttack>();
+            ps.playerTranform2 = ps.player2.transform;
+        }
+        if (ps.countplayer > 3)
+        {
+            ps.player3 = ps.partyMembers[3];
+            ps.playerMovement3 = ps.player3.GetComponent<PlayerMovement>();
+            ps.playerAttack3 = ps.player3.GetComponent<playerAttack>();
+            ps.playerTranform3 = ps.player3.transform;
+        }
+
+        // เริ่ม health bar
+        if (HealthPotionManager.Instance != null)
+            HealthPotionManager.Instance.maxHealthUpdate();
+
+        // เริ่ม chess health UI (ซ้าย player / ขวา enemy)
+        if (ChessHealthUI.Instance != null)
+            ChessHealthUI.Instance.Init(playerGroup, enemyGroup);
     }
 
     // ─────────────────────────────────────────

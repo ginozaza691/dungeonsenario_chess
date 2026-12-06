@@ -26,9 +26,20 @@ void Start()
     playerSwich_ = GameObject.Find("playerSwitcher").GetComponent<playerSwich>();
 }
 void Update(){
-    skillDatabaseSO = playerSwich_.partyMembers[playerSwich_.leaderIndex].GetComponent<playerAttack>().Skill;
-    ultimateSO = playerSwich_.partyMembers[playerSwich_.leaderIndex].GetComponent<playerAttack>().Ultimate;
-    playerAttack_ = playerSwich_.partyMembers[playerSwich_.leaderIndex].GetComponent<playerAttack>();
+    if (playerSwich_ == null
+        || playerSwich_.partyMembers == null
+        || playerSwich_.leaderIndex < 0
+        || playerSwich_.leaderIndex >= playerSwich_.partyMembers.Count) return;
+
+    var leader = playerSwich_.partyMembers[playerSwich_.leaderIndex];
+    if (leader == null) return;
+
+    playerAttack_ = leader.GetComponent<playerAttack>();
+    if (playerAttack_ == null) return;
+
+    skillDatabaseSO = playerAttack_.Skill;
+    ultimateSO = playerAttack_.Ultimate;
+    if (skillDatabaseSO == null || ultimateSO == null) return;
     float coolDownskill_ = playerAttack_.GetSkillCooldownRemaining();
     float cooldownultimate_ = playerAttack_.GetUltimateCooldownRemaining();
     SkillIcon1.sprite = skillDatabaseSO.skillIcon;
