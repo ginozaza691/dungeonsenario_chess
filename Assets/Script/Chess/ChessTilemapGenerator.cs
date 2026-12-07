@@ -13,13 +13,24 @@ public class ChessTilemapGenerator : MonoBehaviour
     public Color whiteColor = Color.white;
     public Color blackColor = new Color(0.2f, 0.2f, 0.2f);
 
+    [Header("เส้นกรอบ")]
+    [Tooltip("แสดงแค่เส้นกรอบ ไม่ลงสีพื้น")]
+    public bool borderOnly = true;
+    [Tooltip("ความหนาเส้นกรอบ (pixels จาก 64px tile)")]
+    [Range(1, 8)] public int borderWidth = 2;
+    [Tooltip("สีเส้นกรอบ")]
+    public Color borderColor = Color.white;
+
     [Header("ควบคุม")]
     [Tooltip("กด Generate ใน Inspector ปุ่ม ContextMenu หรือเปลี่ยนค่าสีแล้ว Auto Generate")]
     public bool autoGenerateOnChange = true;
 
-    // เก็บค่าสีเดิมไว้ detect การเปลี่ยนแปลง
+    // เก็บค่าเดิมไว้ detect การเปลี่ยนแปลง
     private Color _prevWhite;
     private Color _prevBlack;
+    private bool _prevBorderOnly;
+    private int _prevBorderWidth;
+    private Color _prevBorderColor;
 
     void OnEnable()
     {
@@ -27,19 +38,26 @@ public class ChessTilemapGenerator : MonoBehaviour
         GenerateChessTilemap();
         _prevWhite = whiteColor;
         _prevBlack = blackColor;
+        _prevBorderOnly = borderOnly;
+        _prevBorderWidth = borderWidth;
+        _prevBorderColor = borderColor;
     }
 
 #if UNITY_EDITOR
     void Update()
     {
-        // ใน Edit Mode: ถ้าสีเปลี่ยน → Re-Generate อัตโนมัติ
         if (!Application.isPlaying && autoGenerateOnChange)
         {
-            if (whiteColor != _prevWhite || blackColor != _prevBlack)
+            if (whiteColor != _prevWhite || blackColor != _prevBlack
+                || borderOnly != _prevBorderOnly || borderWidth != _prevBorderWidth
+                || borderColor != _prevBorderColor)
             {
                 GenerateChessTilemap();
                 _prevWhite = whiteColor;
                 _prevBlack = blackColor;
+                _prevBorderOnly = borderOnly;
+                _prevBorderWidth = borderWidth;
+                _prevBorderColor = borderColor;
             }
         }
     }
@@ -99,40 +117,40 @@ public class ChessTilemapGenerator : MonoBehaviour
             }
         }
 
-        // ─── สร้าง Sprite สีขาวสำหรับทำ Tile ───
-        Texture2D texture = new Texture2D(64, 64);
-        Color[] pixels = new Color[64 * 64];
-        for (int i = 0; i < pixels.Length; i++)
-            pixels[i] = Color.white;
-        texture.SetPixels(pixels);
-        texture.Apply();
-
-        Sprite squareSprite = Sprite.Create(
-            texture,
-            new Rect(0, 0, 64, 64),
-            new Vector2(0.5f, 0.5f),
-            64
-        );
-
-        // ─── สร้าง Tile 2 สี ───
-        Tile whiteTile = ScriptableObject.CreateInstance<Tile>();
-        whiteTile.sprite = squareSprite;
-        whiteTile.color = whiteColor;
-
-        Tile blackTile = ScriptableObject.CreateInstance<Tile>();
-        blackTile.sprite = squareSprite;
-        blackTile.color = blackColor;
-
-        // ─── วาง Tile 8x8 (0,0 = มุมล่างซ้าย) ───
+        // ─── สร้าง Tile ───
         tilemap.ClearAllTiles();
-        for (int x = 0; x < 8; x++)
+
+        if (borderOnly)
         {
-            for (int y = 0; y < 8; y++)
-            {
-                Vector3Int pos = new Vector3Int(x, y, 0);
-                bool isWhite = (x + y) % 2 != 0;
-                tilemap.SetTile(pos, isWhite ? whiteTile : blackTile);
-            }
+            // เส้นกรอบอย่างเดียว — tile เดียวใช้ทุกช่อง
+            Sprite borderSprite = CreateBorderSprite(64, borderWidth);
+            Tile borderTile = ScriptableObject.CreateInstance<Tile>();
+            borderTile.sprite = borderSprite;
+            borderTile.color = borderColor;
+
+            for (int x = 0; x < 8; x++)
+                for (int y = 0; y < 8; y++)
+                    tilemap.SetTile(new Vector3Int(x, y, 0), borderTile);
+        }
+        else
+        {
+            // สีเต็มช่อง ขาว/ดำ แบบเดิม
+            Sprite solidSprite = CreateSolidSprite(64);
+
+            Tile whiteTile = ScriptableObject.CreateInstance<Tile>();
+            whiteTile.sprite = solidSprite;
+            whiteTile.color = whiteColor;
+
+            Tile blackTile = ScriptableObject.CreateInstance<Tile>();
+            blackTile.sprite = solidSprite;
+            blackTile.color = blackColor;
+
+            for (int x = 0; x < 8; x++)
+                for (int y = 0; y < 8; y++)
+                {
+                    bool isWhite = (x + y) % 2 != 0;
+                    tilemap.SetTile(new Vector3Int(x, y, 0), isWhite ? whiteTile : blackTile);
+                }
         }
 
 #if UNITY_EDITOR
@@ -145,5 +163,34 @@ public class ChessTilemapGenerator : MonoBehaviour
 #endif
 
         Debug.Log("[ChessTilemapGenerator] Generate กระดานเสร็จแล้ว — กด Ctrl+S เพื่อบันทึกลง Scene");
+    }
+
+    // ─── Helpers ───
+
+    static Sprite CreateSolidSprite(int size)
+    {
+        var tex = new Texture2D(size, size);
+        var px = new Color[size * size];
+        for (int i = 0; i < px.Length; i++) px[i] = Color.white;
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    static Sprite CreateBorderSprite(int size, int bw)
+    {
+        var tex = new Texture2D(size, size);
+        var px = new Color[size * size];
+        // เติมโปร่งใสก่อน
+        for (int i = 0; i < px.Length; i++) px[i] = Color.clear;
+        // วาดเส้นขอบ
+        for (int x = 0; x < size; x++)
+            for (int y = 0; y < size; y++)
+                if (x < bw || x >= size - bw || y < bw || y >= size - bw)
+                    px[y * size + x] = Color.white;
+        tex.SetPixels(px);
+        tex.filterMode = FilterMode.Point;
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
     }
 }
