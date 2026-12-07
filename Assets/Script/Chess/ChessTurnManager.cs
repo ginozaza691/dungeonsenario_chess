@@ -40,7 +40,16 @@ public class ChessTurnManager : MonoBehaviour
 
     public void OnPieceMoved(ChessPiece piece)
     {
-        piece.hasMovedThisTurn = true;
+        // player piece ที่ยังมี stamina เดินต่อได้
+        if (piece.isPlayerPiece && StaminaPoint.Instance != null
+            && StaminaPoint.Instance.HasStaminaPoint(piece.playerIndex))
+        {
+            piece.hasMovedThisTurn = false;
+        }
+        else
+        {
+            piece.hasMovedThisTurn = true;
+        }
         CheckTurnEnd();
     }
 

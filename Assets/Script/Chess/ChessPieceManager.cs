@@ -272,11 +272,6 @@ public class ChessPieceManager : MonoBehaviour
         // เคลื่อน GameObject
         piece.transform.position = CellToWorld(targetCell);
 
-        ClearHighlight();
-        selectedPiece = null;
-        PieceStateManager.Instance.SetIDLE();
-        if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
-
         Debug.Log($"[ChessPieceManager] ย้าย Piece ไปช่อง {targetCell}");
 
         // เดิน 1 ครั้งใช้ stamina point 1 point (เฉพาะหมากฝ่ายผู้เล่น)
@@ -284,8 +279,19 @@ public class ChessPieceManager : MonoBehaviour
             StaminaPoint.Instance?.RemoveStaminaPoint(piece.playerIndex, 1);
 
         if (ChessTurnManager.Instance != null)
-        {
             ChessTurnManager.Instance.OnPieceMoved(piece);
+
+        // ถ้ายังมี stamina เหลือ → เลือกตัวนั้นใหม่ทันทีเพื่อเดินต่อ
+        if (piece.isPlayerPiece && !piece.hasMovedThisTurn)
+        {
+            SelectPiece(piece);
+        }
+        else
+        {
+            ClearHighlight();
+            selectedPiece = null;
+            PieceStateManager.Instance.SetIDLE();
+            if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
         }
     }
 
