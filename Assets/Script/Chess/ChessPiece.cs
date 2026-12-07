@@ -85,7 +85,7 @@ public class ChessPiece : MonoBehaviour
             case PieceType.Queen:  
                 GetSlidingMoves(true, true, 0, walkable, unwalkable); break;
             case PieceType.King:   
-                GetSlidingMoves(true, true, 1, walkable, unwalkable); break;
+                GetSlidingMoves(true, false, 1, walkable, unwalkable); break;
             case PieceType.Knight: 
                 GetKnightMoves(walkable, unwalkable); break;
             case PieceType.Custom: 
