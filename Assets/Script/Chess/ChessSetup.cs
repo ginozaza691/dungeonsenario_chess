@@ -159,9 +159,110 @@ public class ChessSetup : MonoBehaviour
         if (HealthPotionManager.Instance != null)
             HealthPotionManager.Instance.maxHealthUpdate();
 
-        // เริ่ม chess health UI (ซ้าย player / ขวา enemy)
-        if (ChessHealthUI.Instance != null)
-            ChessHealthUI.Instance.Init(playerGroup, enemyGroup);
+        // เชื่อม health bar + portrait กับ pieces ที่ spawn
+        SetupHealthUI();
+    }
+
+    private void SetupHealthUI()
+    {
+        var ingameUI = transform.root.GetComponentInChildren<infoUIsc>()?.transform.parent;
+        if (ingameUI == null) return;
+
+        // --- portraits ---
+        var playerPortrait = ingameUI.Find("Playerpotail")?.GetComponent<charecterpotail>();
+        var enemyPortrait  = ingameUI.Find("Enemypotail")?.GetComponent<charecterpotail>();
+
+        // --- reparent health bars ---
+        ReparentHealthBars(ingameUI, "Playerhealthbar", playerPortrait, playerGroup, true);
+        ReparentHealthBars(ingameUI, "Enemyhealthbar",  enemyPortrait,  enemyGroup,  false);
+    }
+
+    private void ReparentHealthBars(Transform ingameUI, string barContainerName,
+        charecterpotail portrait, Transform group, bool isPlayer)
+    {
+        var container = ingameUI.Find(barContainerName);
+        if (container == null || portrait == null || group == null) return;
+
+        // เก็บ borders ก่อน reparent
+        var borders = new Transform[container.childCount];
+        for (int i = 0; i < borders.Length; i++)
+            borders[i] = container.GetChild(i);
+
+        int pieceIdx = 0;
+        foreach (Transform child in group)
+        {
+            if (pieceIdx >= borders.Length || pieceIdx >= portrait.SlotCount) break;
+
+            // set icon
+            Sprite icon = null;
+            if (isPlayer)
+            {
+                var status = child.GetComponent<PlayerStatus_chess>();
+                if (status != null) icon = status.Icon;
+            }
+            else
+            {
+                var ms = child.GetComponent<MonsterStatus>();
+                if (ms != null) icon = ms.monsterIcon;
+                if (icon == null) icon = ms?.monsterSO?.monsterIcon;
+            }
+            portrait.SetIcon(pieceIdx, icon);
+
+            // reparent border ไปใต้ portrait slot
+            var slotRoot = portrait.GetSlotRoot(pieceIdx);
+            if (slotRoot == null) { pieceIdx++; continue; }
+
+            var border = borders[pieceIdx];
+            border.SetParent(slotRoot.transform, false);
+
+            var le = border.gameObject.GetComponent<UnityEngine.UI.LayoutElement>();
+            if (le == null) le = border.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+            le.ignoreLayout = true;
+
+            var rt = border.GetComponent<RectTransform>();
+            rt.localScale = Vector3.one;
+            rt.anchorMin = new Vector2(0, 0);
+            rt.anchorMax = new Vector2(1, 0);
+            rt.pivot = new Vector2(0.5f, 0);
+            rt.anchoredPosition = new Vector2(0, -4f);
+            rt.sizeDelta = new Vector2(0, 10f);
+
+            // ตั้ง health fill stretch
+            var healthTr = border.Find("health");
+            if (healthTr != null)
+            {
+                var hrt = healthTr.GetComponent<RectTransform>();
+                hrt.localScale = Vector3.one;
+                hrt.anchorMin = Vector2.zero;
+                hrt.anchorMax = Vector2.one;
+                hrt.offsetMin = Vector2.zero;
+                hrt.offsetMax = Vector2.zero;
+            }
+
+            // bind piece ให้ setHealthBar
+            var shb = border.GetComponent<setHealthBar>();
+            if (shb != null)
+            {
+                if (isPlayer)
+                {
+                    var hm = child.GetComponent<HealthManager>();
+                    if (hm != null) shb.Bind(hm);
+                }
+                else
+                {
+                    var mhb = child.GetComponent<MonsterHealthBar>();
+                    if (mhb != null) shb.Bind(mhb);
+                }
+            }
+            pieceIdx++;
+        }
+
+        // ซ่อน slot ที่ไม่ได้ใช้
+        for (int i = pieceIdx; i < portrait.SlotCount; i++)
+            portrait.HideSlot(i);
+
+        // ซ่อน container เดิม
+        container.gameObject.SetActive(false);
     }
 
     // ─────────────────────────────────────────

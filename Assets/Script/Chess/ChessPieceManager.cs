@@ -652,7 +652,7 @@ public class ChessPieceManager : MonoBehaviour
         }
         else if (hm != null)
         {
-            // player — ใช้ HealthManager (ที่ ChessHealthUI อ่าน)
+            // player — ใช้ HealthManager (ที่ setHealthBar อ่าน)
             hm.takingDamage(damage);
             if (hm.healthAmount <= 0) isDead = true;
         }

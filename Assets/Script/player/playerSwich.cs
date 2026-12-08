@@ -108,8 +108,9 @@ public class playerSwich : MonoBehaviour
     void Update()
     {
         if (partyMembers.Count == 0) return;
-        // ChessHealthUI จัดการ health bar เอง — ไม่ต้องให้ HealthPotionManager เขียนทับ
-        if (ChessHealthUI.Instance == null)
+        // setHealthBar จัดการ health bar ใน chess scene เอง
+        // HealthPotionManager ใช้เฉพาะ scene เก่า (overworld)
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "chess")
             HealthPotionManager.Instance?.healthBarUpdate();
         keboradcheck();
 
