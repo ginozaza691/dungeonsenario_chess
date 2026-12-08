@@ -165,7 +165,8 @@ public class ChessSetup : MonoBehaviour
 
     private void SetupHealthUI()
     {
-        var ingameUI = transform.root.GetComponentInChildren<infoUIsc>()?.transform.parent;
+        var info = FindFirstObjectByType<infoUIsc>();
+        var ingameUI = info != null ? info.transform : null;
         if (ingameUI == null) return;
 
         // --- portraits ---
