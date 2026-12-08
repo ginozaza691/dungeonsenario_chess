@@ -83,6 +83,12 @@ public class ChessPieceManager : MonoBehaviour
     /// </summary>
     [System.NonSerialized] public SkillDatabaseSO currentSelectedSkill;
 
+    [Header("Slide Animation")]
+    [Tooltip("ความเร็วในการสไลด์ (units/sec)")]
+    public float slideSpeed = 6f;
+    // true ขณะมี piece กำลังสไลด์อยู่ — บล็อก input
+    [System.NonSerialized] public bool isSliding;
+
     private Camera mainCamera;
 
     // นับลำดับหมากฝ่ายผู้เล่น (0,1,2,3) สำหรับผูกกับ Stamina Point
@@ -168,7 +174,7 @@ public class ChessPieceManager : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetMouseButtonDown(0))
+        if (!isSliding && Input.GetMouseButtonDown(0))
             HandleClick();
     }
 
@@ -269,10 +275,27 @@ public class ChessPieceManager : MonoBehaviour
         piece.cell = targetCell;
         pieceMap[targetCell] = piece;
 
-        // เคลื่อน GameObject
-        piece.transform.position = CellToWorld(targetCell);
+        // เคลื่อน GameObject ด้วย slide animation
+        ClearHighlight();
+        selectedPiece = null;
 
         Debug.Log($"[ChessPieceManager] ย้าย Piece ไปช่อง {targetCell}");
+
+        Vector3 targetPos = CellToWorld(targetCell);
+        StartCoroutine(SlideCoroutine(piece, targetPos));
+    }
+
+    private System.Collections.IEnumerator SlideCoroutine(ChessPiece piece, Vector3 targetPos)
+    {
+        isSliding = true;
+        Transform t = piece.transform;
+        while (Vector3.Distance(t.position, targetPos) > 0.01f)
+        {
+            t.position = Vector3.MoveTowards(t.position, targetPos, slideSpeed * Time.deltaTime);
+            yield return null;
+        }
+        t.position = targetPos;
+        isSliding = false;
 
         // เดิน 1 ครั้งใช้ stamina point 1 point (เฉพาะหมากฝ่ายผู้เล่น)
         if (piece.isPlayerPiece)
@@ -288,11 +311,22 @@ public class ChessPieceManager : MonoBehaviour
         }
         else
         {
-            ClearHighlight();
-            selectedPiece = null;
             PieceStateManager.Instance.SetIDLE();
             if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
         }
+    }
+
+    /// <summary>Slide อย่างเดียว ไม่มี logic หลัง (ใช้กับ knockback)</summary>
+    private System.Collections.IEnumerator SlideCoroutineSimple(ChessPiece piece, Vector3 targetPos)
+    {
+        if (piece == null) yield break;
+        Transform t = piece.transform;
+        while (Vector3.Distance(t.position, targetPos) > 0.01f)
+        {
+            t.position = Vector3.MoveTowards(t.position, targetPos, slideSpeed * 1.5f * Time.deltaTime);
+            yield return null;
+        }
+        t.position = targetPos;
     }
 
     /// <summary>
@@ -597,7 +631,7 @@ public class ChessPieceManager : MonoBehaviour
             pieceMap.Remove(target.cell);
             target.cell = knockbackCell;
             pieceMap[knockbackCell] = target;
-            target.transform.position = CellToWorld(knockbackCell);
+            StartCoroutine(SlideCoroutineSimple(target, CellToWorld(knockbackCell)));
             Debug.Log($"[ChessPieceManager] เป้าหมายกระเด็นไปที่ {knockbackCell}");
         }
         else

@@ -138,8 +138,10 @@ public class ChessTurnManager : MonoBehaviour
 
             MoveEnemyTowardsPlayer(enemy);
             enemy.hasMovedThisTurn = true;
-            
-            yield return new WaitForSeconds(0.5f); // รอให้ศัตรูแต่ละตัวเดินเสร็จ
+
+            // รอ slide animation จบ + delay เล็กน้อย
+            yield return new WaitUntil(() => !pieceManager.isSliding);
+            yield return new WaitForSeconds(0.15f);
         }
 
         // ข้อความ "Enemy Phase" จะค้างไว้จนกว่าจะจบเทิร์นศัตรู
