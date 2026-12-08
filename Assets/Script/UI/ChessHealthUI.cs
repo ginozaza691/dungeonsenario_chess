@@ -21,11 +21,13 @@ public class ChessHealthUI : MonoBehaviour
     readonly Image[] _playerFills = new Image[4];
     readonly Image[] _playerSubFills = new Image[4];
     readonly GameObject[] _playerPortraitRoots = new GameObject[4];
+    readonly RectTransform[] _playerBarRTs = new RectTransform[4];
 
     readonly Image[] _enemyIcons = new Image[4];
     readonly Image[] _enemyFills = new Image[4];
     readonly Image[] _enemySubFills = new Image[4];
     readonly GameObject[] _enemyPortraitRoots = new GameObject[4];
+    readonly RectTransform[] _enemyBarRTs = new RectTransform[4];
 
     [Header("Lerp")]
     [Tooltip("ความเร็ว lerp ของ subhealth bar")]
@@ -64,13 +66,13 @@ public class ChessHealthUI : MonoBehaviour
     {
         var t = transform; // ingameUI
 
-        // Wire portraits only — health bars will be created under portrait roots
+        // Wire portraits
         WirePortraits(t, "Playerpotail", _playerIcons, _playerPortraitRoots);
         WirePortraits(t, "Enemypotail", _enemyIcons, _enemyPortraitRoots);
 
-        // ซ่อน Playerhealthbar / Enemyhealthbar เดิม (ซ้อนกับ mana bar, ใช้ไม่ได้)
-        HideContainer(t, "Playerhealthbar");
-        HideContainer(t, "Enemyhealthbar");
+        // ย้าย Border จาก Playerhealthbar/Enemyhealthbar ไปใต้ portrait slots
+        ReparentBars(t, "Playerhealthbar", _playerPortraitRoots, _playerFills, _playerSubFills, _playerBarRTs);
+        ReparentBars(t, "Enemyhealthbar", _enemyPortraitRoots, _enemyFills, _enemySubFills, _enemyBarRTs);
 
         _wired = true;
     }
@@ -88,10 +90,73 @@ public class ChessHealthUI : MonoBehaviour
         }
     }
 
-    static void HideContainer(Transform root, string name)
+    /// <summary>ย้าย Border จาก healthbar container ไปใต้ portrait slot แล้ว wire fill/sub Images</summary>
+    static void ReparentBars(Transform root, string barContainerName,
+        GameObject[] portraitRoots, Image[] fills, Image[] subs, RectTransform[] barRTs)
     {
-        var c = root.Find(name);
-        if (c != null) c.gameObject.SetActive(false);
+        var container = root.Find(barContainerName);
+        if (container == null) return;
+
+        // เก็บ children ก่อน reparent (เพราะ reparent เปลี่ยน childCount)
+        var borders = new Transform[container.childCount];
+        for (int i = 0; i < borders.Length; i++)
+            borders[i] = container.GetChild(i);
+
+        for (int i = 0; i < Mathf.Min(borders.Length, 4); i++)
+        {
+            var border = borders[i];
+            if (portraitRoots[i] == null) continue;
+
+            // ย้ายไปเป็นลูกของ portrait slot
+            border.SetParent(portraitRoots[i].transform, false);
+
+            // ตั้ง layout ignore + ตำแหน่งใต้ portrait
+            var le = border.gameObject.GetComponent<LayoutElement>();
+            if (le == null) le = border.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+
+            var rt = border.GetComponent<RectTransform>();
+            barRTs[i] = rt;
+            rt.localScale = Vector3.one;
+            rt.anchorMin = new Vector2(0, 0);
+            rt.anchorMax = new Vector2(1, 0);
+            rt.pivot = new Vector2(0.5f, 0);
+            rt.anchoredPosition = new Vector2(0, -4f);
+            rt.sizeDelta = new Vector2(0, 10f);
+
+            // wire fill/sub
+            var health = border.Find("health");
+            if (health != null)
+            {
+                fills[i] = health.GetComponent<Image>();
+                if (fills[i] != null)
+                {
+                    fills[i].type = Image.Type.Filled;
+                    fills[i].fillMethod = Image.FillMethod.Horizontal;
+                    // ตั้งขนาดให้ stretch ตาม parent
+                    var hrt = health.GetComponent<RectTransform>();
+                    hrt.localScale = Vector3.one;
+                    hrt.anchorMin = Vector2.zero;
+                    hrt.anchorMax = Vector2.one;
+                    hrt.offsetMin = Vector2.zero;
+                    hrt.offsetMax = Vector2.zero;
+                }
+
+                var sub = health.Find("subhealth");
+                if (sub != null)
+                {
+                    subs[i] = sub.GetComponent<Image>();
+                    if (subs[i] != null)
+                    {
+                        subs[i].type = Image.Type.Filled;
+                        subs[i].fillMethod = Image.FillMethod.Horizontal;
+                    }
+                }
+            }
+        }
+
+        // ซ่อน container เดิม (ไม่มี children แล้ว)
+        container.gameObject.SetActive(false);
     }
 
     // ─── Init (called by ChessSetup after spawn) ───
@@ -148,13 +213,7 @@ public class ChessHealthUI : MonoBehaviour
                     if (icon != null) { icons[idx].sprite = icon; icons[idx].enabled = true; }
                 }
 
-                // สร้าง health bar ลงใน portrait root โดยตรง
-                if (roots[idx] != null)
-                {
-                    Color barColor = isPlayer ? new Color(0.2f, 0.8f, 0.2f) : new Color(0.9f, 0.15f, 0.15f);
-                    Color subColor = new Color(0.3f, 0.3f, 0.3f, 0.7f);
-                    CreateHealthBar(roots[idx], barColor, subColor, out fills[idx], out subs[idx]);
-                }
+                // fills/subs ถูก wire แล้วใน ReparentBars
 
                 // HP text
                 TMP_Text hpLabel = roots[idx] != null
@@ -179,45 +238,7 @@ public class ChessHealthUI : MonoBehaviour
             if (subs[i] != null) subs[i].fillAmount = 1f;
     }
 
-    /// <summary>สร้าง health bar + subhealth ลงใน portrait slot</summary>
-    static void CreateHealthBar(GameObject root, Color barColor, Color subColor, out Image fill, out Image sub)
-    {
-        fill = null; sub = null;
-        // ไม่สร้างซ้ำ
-        var existFill = root.transform.Find("HPBar");
-        if (existFill != null) { fill = existFill.GetComponent<Image>(); var s = root.transform.Find("HPBarSub"); if (s) sub = s.GetComponent<Image>(); return; }
 
-        // สร้าง sub (behind)
-        sub = MakeBarImage(root, "HPBarSub", subColor);
-        // สร้าง main (front)
-        fill = MakeBarImage(root, "HPBar", barColor);
-    }
-
-    static Image MakeBarImage(GameObject root, string goName, Color color)
-    {
-        var go = new GameObject(goName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        go.transform.SetParent(root.transform, false);
-        go.layer = root.layer;
-
-        var rt = go.GetComponent<RectTransform>();
-        // วางไว้ด้านล่างของ portrait
-        rt.anchorMin = new Vector2(0, 0);
-        rt.anchorMax = new Vector2(1, 0);
-        rt.pivot = new Vector2(0, 0);
-        rt.anchoredPosition = new Vector2(0, -6f);
-        rt.sizeDelta = new Vector2(0, 8f);  // สูง 8px, กว้าง stretch
-
-        // ignore parent layout group
-        var le = go.AddComponent<UnityEngine.UI.LayoutElement>();
-        le.ignoreLayout = true;
-
-        var img = go.GetComponent<Image>();
-        img.color = color;
-        img.type = Image.Type.Filled;
-        img.fillMethod = Image.FillMethod.Horizontal;
-        img.fillAmount = 1f;
-        return img;
-    }
 
     // ─── Update health bars every frame ───
 
