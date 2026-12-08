@@ -106,10 +106,23 @@ public class ChessHealthUI : MonoBehaviour
             if (health != null)
             {
                 fills[i] = health.GetComponent<Image>();
+                // ตั้งเป็น Filled เพื่อให้ fillAmount ทำงาน
+                if (fills[i] != null)
+                {
+                    fills[i].type = Image.Type.Filled;
+                    fills[i].fillMethod = Image.FillMethod.Horizontal;
+                }
                 // subhealth = health → "subhealth"
                 var sub = health.Find("subhealth");
                 if (sub != null)
+                {
                     subFills[i] = sub.GetComponent<Image>();
+                    if (subFills[i] != null)
+                    {
+                        subFills[i].type = Image.Type.Filled;
+                        subFills[i].fillMethod = Image.FillMethod.Horizontal;
+                    }
+                }
             }
         }
     }
@@ -121,6 +134,7 @@ public class ChessHealthUI : MonoBehaviour
         if (!_wired) AutoWire();
         _players.Clear();
         _enemies.Clear();
+
 
         // --- players (left) ---
         int pi = 0;
@@ -247,6 +261,7 @@ public class ChessHealthUI : MonoBehaviour
         }
 
         _initialized = true;
+
     }
 
     // ─── Update health bars every frame ───
