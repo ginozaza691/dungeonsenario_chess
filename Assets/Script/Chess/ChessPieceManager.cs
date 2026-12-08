@@ -642,23 +642,23 @@ public class ChessPieceManager : MonoBehaviour
         // 4. ลดเลือด Target
         bool isDead = false;
         MonsterHealthBar mhb = target.GetComponent<MonsterHealthBar>();
+        HealthManager hm = target.GetComponent<HealthManager>();
+
         if (mhb != null)
         {
+            // monster — ใช้ MonsterHealthBar
             mhb.takingDamage(damage);
             if (mhb.healthAmount <= 0) isDead = true;
         }
+        else if (hm != null)
+        {
+            // player — ใช้ HealthManager (ที่ ChessHealthUI อ่าน)
+            hm.takingDamage(damage);
+            if (hm.healthAmount <= 0) isDead = true;
+        }
         else
         {
-            PlayerStatus_chess targetStatus = target.GetComponent<PlayerStatus_chess>();
-            if (targetStatus != null)
-            {
-                targetStatus.TakeDamage(damage);
-                if (targetStatus.IsDead()) isDead = true;
-            }
-            else
-            {
-                isDead = true; // ไม่มีหลอดเลือด ถือว่าตาย
-            }
+            isDead = true; // ไม่มีหลอดเลือด ถือว่าตาย
         }
 
         if (isDead)

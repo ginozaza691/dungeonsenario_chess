@@ -27,6 +27,14 @@ public class ChessHealthUI : MonoBehaviour
     readonly GameObject[] _enemyPortraitRoots = new GameObject[4];
     readonly GameObject[] _enemyBarRoots = new GameObject[4];
 
+    // subhealth (lerp bar behind main bar)
+    readonly Image[] _playerSubFills = new Image[4];
+    readonly Image[] _enemySubFills = new Image[4];
+
+    [Header("Lerp")]
+    [Tooltip("ความเร็ว lerp ของ subhealth bar")]
+    public float lerpSpeed = 3f;
+
     bool _wired;
     bool _initialized;
 
@@ -63,10 +71,10 @@ public class ChessHealthUI : MonoBehaviour
         // Player portrait container: "Playerpotail" → children bgpotail, bgpotail (1)..
         WirePortraits(t, "Playerpotail", _playerIcons, _playerPortraitRoots);
         // Player health container: "Playerhealthbar" → children Border (1), Border (2)..
-        WireBars(t, "Playerhealthbar", _playerFills, _playerBarRoots);
+        WireBars(t, "Playerhealthbar", _playerFills, _playerBarRoots, _playerSubFills);
         // Enemy
         WirePortraits(t, "Enemypotail", _enemyIcons, _enemyPortraitRoots);
-        WireBars(t, "Enemyhealthbar", _enemyFills, _enemyBarRoots);
+        WireBars(t, "Enemyhealthbar", _enemyFills, _enemyBarRoots, _enemySubFills);
 
         _wired = true;
     }
@@ -85,7 +93,7 @@ public class ChessHealthUI : MonoBehaviour
         }
     }
 
-    static void WireBars(Transform root, string containerName, Image[] fills, GameObject[] roots)
+    static void WireBars(Transform root, string containerName, Image[] fills, GameObject[] roots, Image[] subFills)
     {
         var container = root.Find(containerName);
         if (container == null) return;
@@ -96,7 +104,13 @@ public class ChessHealthUI : MonoBehaviour
             // health fill = Border → "health" (Image with fill)
             var health = border.Find("health");
             if (health != null)
+            {
                 fills[i] = health.GetComponent<Image>();
+                // subhealth = health → "subhealth"
+                var sub = health.Find("subhealth");
+                if (sub != null)
+                    subFills[i] = sub.GetComponent<Image>();
+            }
         }
     }
 
@@ -225,6 +239,13 @@ public class ChessHealthUI : MonoBehaviour
             Show(_enemyBarRoots, i, false);
         }
 
+        // init all sub-health fills to 1
+        for (int i = 0; i < 4; i++)
+        {
+            if (_playerSubFills[i] != null) _playerSubFills[i].fillAmount = 1f;
+            if (_enemySubFills[i] != null) _enemySubFills[i].fillAmount = 1f;
+        }
+
         _initialized = true;
     }
 
@@ -234,28 +255,34 @@ public class ChessHealthUI : MonoBehaviour
     {
         if (!_initialized) return;
 
-        for (int i = 0; i < _players.Count; i++)
+        UpdateSide(_players, _playerFills, _playerSubFills);
+        UpdateSide(_enemies, _enemyFills, _enemySubFills);
+    }
+
+    void UpdateSide(List<TrackedPiece> list, Image[] fills, Image[] subs)
+    {
+        for (int i = 0; i < list.Count; i++)
         {
-            var p = _players[i];
+            var p = list[i];
             if (p.IsDestroyed) continue;
             float max = p.MaxHP;
             float cur = p.CurrentHP;
-            if (max > 0 && i < _playerFills.Length && _playerFills[i] != null)
-                _playerFills[i].fillAmount = cur / max;
+            float fill = max > 0 ? cur / max : 0f;
+
+            if (i < fills.Length && fills[i] != null)
+                fills[i].fillAmount = fill;
+
+            // subhealth lerp — ค่อยๆ ลดตาม main bar
+            if (i < subs.Length && subs[i] != null)
+            {
+                if (subs[i].fillAmount > fill)
+                    subs[i].fillAmount = Mathf.Lerp(subs[i].fillAmount, fill, Time.deltaTime * lerpSpeed);
+                else
+                    subs[i].fillAmount = fill; // เลือดเพิ่ม (เช่น heal) → snap ทันที
+            }
+
             if (p.hpText != null)
                 p.hpText.text = $"{cur:0}/{max:0}";
-        }
-
-        for (int i = 0; i < _enemies.Count; i++)
-        {
-            var e = _enemies[i];
-            if (e.IsDestroyed) continue;
-            float max = e.MaxHP;
-            float cur = e.CurrentHP;
-            if (max > 0 && i < _enemyFills.Length && _enemyFills[i] != null)
-                _enemyFills[i].fillAmount = cur / max;
-            if (e.hpText != null)
-                e.hpText.text = $"{cur:0}/{max:0}";
         }
     }
 
