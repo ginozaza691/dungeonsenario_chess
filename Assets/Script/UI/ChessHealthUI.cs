@@ -19,17 +19,13 @@ public class ChessHealthUI : MonoBehaviour
     // UI refs found by auto-wire
     readonly Image[] _playerIcons = new Image[4];
     readonly Image[] _playerFills = new Image[4];
+    readonly Image[] _playerSubFills = new Image[4];
     readonly GameObject[] _playerPortraitRoots = new GameObject[4];
-    readonly GameObject[] _playerBarRoots = new GameObject[4];
 
     readonly Image[] _enemyIcons = new Image[4];
     readonly Image[] _enemyFills = new Image[4];
-    readonly GameObject[] _enemyPortraitRoots = new GameObject[4];
-    readonly GameObject[] _enemyBarRoots = new GameObject[4];
-
-    // subhealth (lerp bar behind main bar)
-    readonly Image[] _playerSubFills = new Image[4];
     readonly Image[] _enemySubFills = new Image[4];
+    readonly GameObject[] _enemyPortraitRoots = new GameObject[4];
 
     [Header("Lerp")]
     [Tooltip("ความเร็ว lerp ของ subhealth bar")]
@@ -68,13 +64,13 @@ public class ChessHealthUI : MonoBehaviour
     {
         var t = transform; // ingameUI
 
-        // Player portrait container: "Playerpotail" → children bgpotail, bgpotail (1)..
+        // Wire portraits only — health bars will be created under portrait roots
         WirePortraits(t, "Playerpotail", _playerIcons, _playerPortraitRoots);
-        // Player health container: "Playerhealthbar" → children Border (1), Border (2)..
-        WireBars(t, "Playerhealthbar", _playerFills, _playerBarRoots, _playerSubFills);
-        // Enemy
         WirePortraits(t, "Enemypotail", _enemyIcons, _enemyPortraitRoots);
-        WireBars(t, "Enemyhealthbar", _enemyFills, _enemyBarRoots, _enemySubFills);
+
+        // ซ่อน Playerhealthbar / Enemyhealthbar เดิม (ซ้อนกับ mana bar, ใช้ไม่ได้)
+        HideContainer(t, "Playerhealthbar");
+        HideContainer(t, "Enemyhealthbar");
 
         _wired = true;
     }
@@ -87,44 +83,15 @@ public class ChessHealthUI : MonoBehaviour
         {
             var slot = container.GetChild(i);
             roots[i] = slot.gameObject;
-            // icon is the first child Image
             if (slot.childCount > 0)
                 icons[i] = slot.GetChild(0).GetComponent<Image>();
         }
     }
 
-    static void WireBars(Transform root, string containerName, Image[] fills, GameObject[] roots, Image[] subFills)
+    static void HideContainer(Transform root, string name)
     {
-        var container = root.Find(containerName);
-        if (container == null) return;
-        for (int i = 0; i < 4 && i < container.childCount; i++)
-        {
-            var border = container.GetChild(i);
-            roots[i] = border.gameObject;
-            // health fill = Border → "health" (Image with fill)
-            var health = border.Find("health");
-            if (health != null)
-            {
-                fills[i] = health.GetComponent<Image>();
-                // ตั้งเป็น Filled เพื่อให้ fillAmount ทำงาน
-                if (fills[i] != null)
-                {
-                    fills[i].type = Image.Type.Filled;
-                    fills[i].fillMethod = Image.FillMethod.Horizontal;
-                }
-                // subhealth = health → "subhealth"
-                var sub = health.Find("subhealth");
-                if (sub != null)
-                {
-                    subFills[i] = sub.GetComponent<Image>();
-                    if (subFills[i] != null)
-                    {
-                        subFills[i].type = Image.Type.Filled;
-                        subFills[i].fillMethod = Image.FillMethod.Horizontal;
-                    }
-                }
-            }
-        }
+        var c = root.Find(name);
+        if (c != null) c.gameObject.SetActive(false);
     }
 
     // ─── Init (called by ChessSetup after spawn) ───
@@ -137,131 +104,119 @@ public class ChessHealthUI : MonoBehaviour
 
 
         // --- players (left) ---
-        int pi = 0;
-        if (playerGroup != null)
-        {
-            foreach (Transform child in playerGroup)
-            {
-                if (pi >= 4) break;
-                var hm = child.GetComponent<HealthManager>();
-                if (hm == null) continue;
-
-                var status = child.GetComponent<PlayerStatus_chess>();
-                // icon
-                if (status != null && _playerIcons[pi] != null)
-                {
-                    _playerIcons[pi].sprite = status.Icon;
-                    _playerIcons[pi].enabled = true;
-                }
-
-                // name label under portrait
-                TMP_Text nameLabel = null;
-                if (status != null && _playerPortraitRoots[pi] != null)
-                    nameLabel = CreateLabel(_playerPortraitRoots[pi], status.CharaName, LabelType.Name);
-
-                // stat label under health bar
-                if (status != null && _playerBarRoots[pi] != null)
-                    CreateLabel(_playerBarRoots[pi],
-                        $"ATK {status.BaseDamage:0}  DEF {status.BaseDefense:0}", LabelType.Stat);
-
-                // HP text on the bar
-                TMP_Text hpLabel = null;
-                if (_playerBarRoots[pi] != null)
-                    hpLabel = CreateLabel(_playerBarRoots[pi],
-                        $"{hm.healthAmount:0}/{hm.maxHealth:0}", LabelType.HP);
-
-                _players.Add(new TrackedPiece
-                {
-                    playerHM = hm,
-                    hpText = hpLabel
-                });
-
-                Show(_playerPortraitRoots, pi, true);
-                Show(_playerBarRoots, pi, true);
-                pi++;
-            }
-        }
-        for (int i = pi; i < 4; i++)
-        {
-            Show(_playerPortraitRoots, i, false);
-            Show(_playerBarRoots, i, false);
-        }
+        InitSide(playerGroup, _playerPortraitRoots, _playerIcons,
+                 _playerFills, _playerSubFills, _players, true);
 
         // --- enemies (right) ---
-        int ei = 0;
-        if (enemyGroup != null)
+        InitSide(enemyGroup, _enemyPortraitRoots, _enemyIcons,
+                 _enemyFills, _enemySubFills, _enemies, false);
+
+        _initialized = true;
+    }
+
+    void InitSide(Transform group, GameObject[] roots, Image[] icons,
+                  Image[] fills, Image[] subs,
+                  List<TrackedPiece> list, bool isPlayer)
+    {
+        int idx = 0;
+        if (group != null)
         {
-            foreach (Transform child in enemyGroup)
+            foreach (Transform child in group)
             {
-                if (ei >= 4) break;
-                var mhb = child.GetComponent<MonsterHealthBar>();
-                if (mhb == null) continue;
+                if (idx >= 4) break;
 
-                var ms = child.GetComponent<MonsterStatus>();
-                // icon — MonsterStatus.Start may not have run yet, read SO directly
-                if (ms != null && _enemyIcons[ei] != null)
+                // ดึง health source
+                HealthManager hm = isPlayer ? child.GetComponent<HealthManager>() : null;
+                MonsterHealthBar mhb = !isPlayer ? child.GetComponent<MonsterHealthBar>() : null;
+                if (hm == null && mhb == null) continue;
+
+                // icon
+                if (icons[idx] != null)
                 {
-                    Sprite icon = ms.monsterIcon;
-                    if (icon == null && ms.monsterSO != null) icon = ms.monsterSO.monsterIcon;
-                    if (icon != null)
+                    Sprite icon = null;
+                    if (isPlayer)
                     {
-                        _enemyIcons[ei].sprite = icon;
-                        _enemyIcons[ei].enabled = true;
+                        var ps = child.GetComponent<PlayerStatus_chess>();
+                        if (ps != null) icon = ps.Icon;
                     }
+                    else
+                    {
+                        var ms = child.GetComponent<MonsterStatus>();
+                        if (ms != null) icon = ms.monsterIcon;
+                        if (icon == null) { var so = child.GetComponent<MonsterStatus>()?.monsterSO; if (so != null) icon = so.monsterIcon; }
+                    }
+                    if (icon != null) { icons[idx].sprite = icon; icons[idx].enabled = true; }
                 }
 
-                // name
-                if (ms != null && _enemyPortraitRoots[ei] != null)
+                // สร้าง health bar ลงใน portrait root โดยตรง
+                if (roots[idx] != null)
                 {
-                    string eName = ms.monsterName;
-                    if (string.IsNullOrEmpty(eName) && ms.monsterSO != null)
-                        eName = ms.monsterSO.monsterName;
-                    CreateLabel(_enemyPortraitRoots[ei], eName, LabelType.Name);
-                }
-
-                // stat
-                if (ms != null && _enemyBarRoots[ei] != null)
-                {
-                    float atk = ms.damgeMonster > 0 ? ms.damgeMonster
-                        : (ms.monsterSO != null ? ms.monsterSO.damgeMonster : 0);
-                    float def = ms.defenseMonster > 0 ? ms.defenseMonster
-                        : (ms.monsterSO != null ? ms.monsterSO.defenseMonster : 0);
-                    CreateLabel(_enemyBarRoots[ei],
-                        $"ATK {atk:0}  DEF {def:0}", LabelType.Stat);
+                    Color barColor = isPlayer ? new Color(0.2f, 0.8f, 0.2f) : new Color(0.9f, 0.15f, 0.15f);
+                    Color subColor = new Color(0.3f, 0.3f, 0.3f, 0.7f);
+                    CreateHealthBar(roots[idx], barColor, subColor, out fills[idx], out subs[idx]);
                 }
 
                 // HP text
-                TMP_Text hpLabel = null;
-                if (_enemyBarRoots[ei] != null)
-                    hpLabel = CreateLabel(_enemyBarRoots[ei],
-                        $"{mhb.healthAmount:0}/{mhb.maxHealth:0}", LabelType.HP);
+                TMP_Text hpLabel = roots[idx] != null
+                    ? CreateLabel(roots[idx], "0/0", LabelType.HP) : null;
 
-                _enemies.Add(new TrackedPiece
+                list.Add(new TrackedPiece
                 {
+                    playerHM = hm,
                     monsterHB = mhb,
                     hpText = hpLabel
                 });
 
-                Show(_enemyPortraitRoots, ei, true);
-                Show(_enemyBarRoots, ei, true);
-                ei++;
+                Show(roots, idx, true);
+                idx++;
             }
         }
-        for (int i = ei; i < 4; i++)
-        {
-            Show(_enemyPortraitRoots, i, false);
-            Show(_enemyBarRoots, i, false);
-        }
+        for (int i = idx; i < 4; i++)
+            Show(roots, i, false);
 
-        // init all sub-health fills to 1
+        // init sub-health fills to 1
         for (int i = 0; i < 4; i++)
-        {
-            if (_playerSubFills[i] != null) _playerSubFills[i].fillAmount = 1f;
-            if (_enemySubFills[i] != null) _enemySubFills[i].fillAmount = 1f;
-        }
+            if (subs[i] != null) subs[i].fillAmount = 1f;
+    }
 
-        _initialized = true;
+    /// <summary>สร้าง health bar + subhealth ลงใน portrait slot</summary>
+    static void CreateHealthBar(GameObject root, Color barColor, Color subColor, out Image fill, out Image sub)
+    {
+        fill = null; sub = null;
+        // ไม่สร้างซ้ำ
+        var existFill = root.transform.Find("HPBar");
+        if (existFill != null) { fill = existFill.GetComponent<Image>(); var s = root.transform.Find("HPBarSub"); if (s) sub = s.GetComponent<Image>(); return; }
 
+        // สร้าง sub (behind)
+        sub = MakeBarImage(root, "HPBarSub", subColor);
+        // สร้าง main (front)
+        fill = MakeBarImage(root, "HPBar", barColor);
+    }
+
+    static Image MakeBarImage(GameObject root, string goName, Color color)
+    {
+        var go = new GameObject(goName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        go.transform.SetParent(root.transform, false);
+        go.layer = root.layer;
+
+        var rt = go.GetComponent<RectTransform>();
+        // วางไว้ด้านล่างของ portrait
+        rt.anchorMin = new Vector2(0, 0);
+        rt.anchorMax = new Vector2(1, 0);
+        rt.pivot = new Vector2(0, 0);
+        rt.anchoredPosition = new Vector2(0, -6f);
+        rt.sizeDelta = new Vector2(0, 8f);  // สูง 8px, กว้าง stretch
+
+        // ignore parent layout group
+        var le = go.AddComponent<UnityEngine.UI.LayoutElement>();
+        le.ignoreLayout = true;
+
+        var img = go.GetComponent<Image>();
+        img.color = color;
+        img.type = Image.Type.Filled;
+        img.fillMethod = Image.FillMethod.Horizontal;
+        img.fillAmount = 1f;
+        return img;
     }
 
     // ─── Update health bars every frame ───
