@@ -32,10 +32,13 @@ public class ChessHealthUI : MonoBehaviour
 
     struct TrackedPiece
     {
-        public float MaxHP;
         public HealthManager playerHM;      // player pieces
         public MonsterHealthBar monsterHB;   // enemy pieces
         public TMP_Text hpText;
+
+        public float MaxHP =>
+            playerHM != null ? playerHM.maxHealth :
+            monsterHB != null ? monsterHB.maxHealth : 0f;
 
         public float CurrentHP =>
             playerHM != null ? playerHM.healthAmount :
@@ -141,7 +144,6 @@ public class ChessHealthUI : MonoBehaviour
 
                 _players.Add(new TrackedPiece
                 {
-                    MaxHP = hm.maxHealth,
                     playerHM = hm,
                     hpText = hpLabel
                 });
@@ -208,7 +210,6 @@ public class ChessHealthUI : MonoBehaviour
 
                 _enemies.Add(new TrackedPiece
                 {
-                    MaxHP = mhb.maxHealth,
                     monsterHB = mhb,
                     hpText = hpLabel
                 });

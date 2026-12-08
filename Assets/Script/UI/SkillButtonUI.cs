@@ -147,8 +147,18 @@ public class SkillButtonUI : MonoBehaviour, IPointerClickHandler
         {
             manager.ClearAttackHighlight();
             manager.currentSelectedSkill = null; // ยกเลิกสกิล → กลับไปใช้ดาเมจปกติ
+            // คืน movement highlight กลับมา
+            ChessPiece sel = manager.GetSelectedPiece();
+            if (sel != null)
+            {
+                sel.CalculateMoves(out var moves, out var unwalk);
+                manager.ShowHighlight(sel.cell, moves, unwalk);
+            }
             return;
         }
+
+        // ล้าง movement highlight ก่อนโชว์ attack range เพื่อไม่ซ้อนกัน
+        manager.ClearHighlight();
 
         // ต้องมี piece ที่เลือกอยู่
         ChessPiece selected = manager.GetSelectedPiece();

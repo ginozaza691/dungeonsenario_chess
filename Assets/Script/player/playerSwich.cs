@@ -108,7 +108,9 @@ public class playerSwich : MonoBehaviour
     void Update()
     {
         if (partyMembers.Count == 0) return;
-        HealthPotionManager.Instance?.healthBarUpdate();
+        // ChessHealthUI จัดการ health bar เอง — ไม่ต้องให้ HealthPotionManager เขียนทับ
+        if (ChessHealthUI.Instance == null)
+            HealthPotionManager.Instance?.healthBarUpdate();
         keboradcheck();
 
         // 🌟 1. สร้างตัวแปรนับจำนวนคนตาย โดยให้เริ่มนับจาก 0 ใหม่ทุกเฟรม
