@@ -169,50 +169,29 @@ public class ChessSetup : MonoBehaviour
         var ingameUI = info != null ? info.transform : null;
         if (ingameUI == null) return;
 
-        // --- portraits ---
-        var playerPortrait = ingameUI.Find("Playerpotail")?.GetComponent<charecterpotail>();
-        var enemyPortrait  = ingameUI.Find("Enemypotail")?.GetComponent<charecterpotail>();
+        // --- portraits: set icons ---
+        SetPortraitIcons(ingameUI, "Playerpotail", playerGroup, true);
+        SetPortraitIcons(ingameUI, "Enemypotail",  enemyGroup,  false);
 
-        // --- reparent health bars ---
-        ReparentHealthBars(ingameUI, "Playerhealthbar", playerPortrait, playerGroup, true);
-        ReparentHealthBars(ingameUI, "Enemyhealthbar",  enemyPortrait,  enemyGroup,  false);
+        // --- health bars: bind pieces to setHealthBar ---
+        BindHealthBars(ingameUI, "Playerhealthbar", playerGroup, true);
+        BindHealthBars(ingameUI, "Enemyhealthbar",  enemyGroup,  false);
     }
 
-    private void ReparentHealthBars(Transform ingameUI, string barContainerName,
-        charecterpotail portrait, Transform group, bool isPlayer)
+    private void SetPortraitIcons(Transform ingameUI, string containerName, Transform group, bool isPlayer)
     {
-        // Borders อาจอยู่ใต้ portrait แล้ว (scene edit) หรืออยู่ใน container เดิม (runtime reparent)
-        // หา Borders จาก portrait slots ก่อน ถ้าไม่เจอค่อยหาจาก container
+        var portrait = ingameUI.Find(containerName)?.GetComponent<charecterpotail>();
         if (portrait == null || group == null) return;
 
-        // หา Borders: อาจอยู่ใต้ portrait slots แล้ว (scene edit) หรือยังอยู่ใน container
-        var container = ingameUI.Find(barContainerName);
-        Transform[] borders = new Transform[4];
-        for (int i = 0; i < 4 && i < portrait.SlotCount; i++)
-        {
-            var slot = portrait.GetSlotRoot(i);
-            if (slot != null)
-            {
-                // หา Border ที่อยู่ใต้ slot แล้ว (scene edit)
-                var existing = slot.transform.Find($"Border ({i + 1})");
-                if (existing != null) { borders[i] = existing; continue; }
-            }
-            // fallback: ดึงจาก container เดิม
-            if (container != null && i < container.childCount)
-                borders[i] = container.GetChild(i);
-        }
-
-        int pieceIdx = 0;
+        int idx = 0;
         foreach (Transform child in group)
         {
-            if (pieceIdx >= 4 || pieceIdx >= portrait.SlotCount) break;
-
-            // set icon
+            if (idx >= portrait.SlotCount) break;
             Sprite icon = null;
             if (isPlayer)
             {
-                var status = child.GetComponent<PlayerStatus_chess>();
-                if (status != null) icon = status.Icon;
+                var ps = child.GetComponent<PlayerStatus_chess>();
+                if (ps != null) icon = ps.Icon;
             }
             else
             {
@@ -220,43 +199,23 @@ public class ChessSetup : MonoBehaviour
                 if (ms != null) icon = ms.monsterIcon;
                 if (icon == null) icon = ms?.monsterSO?.monsterIcon;
             }
-            portrait.SetIcon(pieceIdx, icon);
+            portrait.SetIcon(idx, icon);
+            idx++;
+        }
+        for (int i = idx; i < portrait.SlotCount; i++)
+            portrait.HideSlot(i);
+    }
 
-            // ถ้า Border ยังไม่อยู่ใต้ portrait → reparent
-            var slotRoot = portrait.GetSlotRoot(pieceIdx);
-            if (slotRoot == null || borders[pieceIdx] == null) { pieceIdx++; continue; }
+    private void BindHealthBars(Transform ingameUI, string containerName, Transform group, bool isPlayer)
+    {
+        var container = ingameUI.Find(containerName);
+        if (container == null || group == null) return;
 
-            var border = borders[pieceIdx];
-            if (border.parent != slotRoot.transform)
-            {
-                border.SetParent(slotRoot.transform, false);
-                var le = border.gameObject.GetComponent<UnityEngine.UI.LayoutElement>();
-                if (le == null) le = border.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-                le.ignoreLayout = true;
-            }
-
-            // ตั้ง RectTransform
-            var rt = border.GetComponent<RectTransform>();
-            rt.localScale = Vector3.one;
-            rt.anchorMin = new Vector2(0, 0);
-            rt.anchorMax = new Vector2(1, 0);
-            rt.pivot = new Vector2(0.5f, 0);
-            rt.anchoredPosition = new Vector2(0, -4f);
-            rt.sizeDelta = new Vector2(0, 10f);
-
-            var healthTr = border.Find("health");
-            if (healthTr != null)
-            {
-                var hrt = healthTr.GetComponent<RectTransform>();
-                hrt.localScale = Vector3.one;
-                hrt.anchorMin = Vector2.zero;
-                hrt.anchorMax = Vector2.one;
-                hrt.offsetMin = Vector2.zero;
-                hrt.offsetMax = Vector2.zero;
-            }
-
-            // bind piece ให้ setHealthBar
-            var shb = border.GetComponent<setHealthBar>();
+        int idx = 0;
+        foreach (Transform child in group)
+        {
+            if (idx >= container.childCount) break;
+            var shb = container.GetChild(idx).GetComponent<setHealthBar>();
             if (shb != null)
             {
                 if (isPlayer)
@@ -270,15 +229,8 @@ public class ChessSetup : MonoBehaviour
                     if (mhb != null) shb.Bind(mhb);
                 }
             }
-            pieceIdx++;
+            idx++;
         }
-
-        // ซ่อน slot ที่ไม่ได้ใช้
-        for (int i = pieceIdx; i < portrait.SlotCount; i++)
-            portrait.HideSlot(i);
-
-        // ซ่อน container เดิม
-        container.gameObject.SetActive(false);
     }
 
     // ─────────────────────────────────────────
