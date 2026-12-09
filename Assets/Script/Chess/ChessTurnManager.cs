@@ -221,6 +221,9 @@ public class ChessTurnManager : MonoBehaviour
 
         Debug.Log($"[EnemyAttack] {enemy.name} ตี {player.name} ด้วยดาเมจ {damage}");
 
+        // visual effect
+        CombatEffect.Play(this, enemy.gameObject, player.gameObject);
+
         // knockback 1 บล็อก
         Vector2Int dir = player.cell - enemy.cell;
         int pushX = dir.x == 0 ? 0 : (int)Mathf.Sign(dir.x);

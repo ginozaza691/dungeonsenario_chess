@@ -624,9 +624,9 @@ public class ChessPieceManager : MonoBehaviour
             Debug.Log($"[ChessPieceManager] {attacker.name} โจมตีปกติ {target.name} ด้วยดาเมจ {damage}");
         }
 
-        // 2. เสกเอฟเฟกต์ของสกิล (แสง/เลเซอร์/แอนิเมชันโจมตี) ตาม effectPrefab ใน SkillDatabaseSO
-        //    เสกก่อน knockback เพื่อให้เอฟเฟกต์หันไปหาตำแหน่งเป้าหมายเดิม
+        // 2. visual effect
         SpawnSkillEffect(attacker, target, skillIndex);
+        CombatEffect.Play(this, attacker.gameObject, target.gameObject);
 
         // 3. ทำให้กระเด็น 1 บล็อกไปทางตรงข้าม (คำนวณทิศทางกระเด็น)
         Vector2Int dir = target.cell - attacker.cell;
