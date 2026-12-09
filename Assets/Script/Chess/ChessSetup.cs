@@ -181,18 +181,31 @@ public class ChessSetup : MonoBehaviour
     private void ReparentHealthBars(Transform ingameUI, string barContainerName,
         charecterpotail portrait, Transform group, bool isPlayer)
     {
-        var container = ingameUI.Find(barContainerName);
-        if (container == null || portrait == null || group == null) return;
+        // Borders อาจอยู่ใต้ portrait แล้ว (scene edit) หรืออยู่ใน container เดิม (runtime reparent)
+        // หา Borders จาก portrait slots ก่อน ถ้าไม่เจอค่อยหาจาก container
+        if (portrait == null || group == null) return;
 
-        // เก็บ borders ก่อน reparent
-        var borders = new Transform[container.childCount];
-        for (int i = 0; i < borders.Length; i++)
-            borders[i] = container.GetChild(i);
+        // หา Borders: อาจอยู่ใต้ portrait slots แล้ว (scene edit) หรือยังอยู่ใน container
+        var container = ingameUI.Find(barContainerName);
+        Transform[] borders = new Transform[4];
+        for (int i = 0; i < 4 && i < portrait.SlotCount; i++)
+        {
+            var slot = portrait.GetSlotRoot(i);
+            if (slot != null)
+            {
+                // หา Border ที่อยู่ใต้ slot แล้ว (scene edit)
+                var existing = slot.transform.Find($"Border ({i + 1})");
+                if (existing != null) { borders[i] = existing; continue; }
+            }
+            // fallback: ดึงจาก container เดิม
+            if (container != null && i < container.childCount)
+                borders[i] = container.GetChild(i);
+        }
 
         int pieceIdx = 0;
         foreach (Transform child in group)
         {
-            if (pieceIdx >= borders.Length || pieceIdx >= portrait.SlotCount) break;
+            if (pieceIdx >= 4 || pieceIdx >= portrait.SlotCount) break;
 
             // set icon
             Sprite icon = null;
@@ -209,17 +222,20 @@ public class ChessSetup : MonoBehaviour
             }
             portrait.SetIcon(pieceIdx, icon);
 
-            // reparent border ไปใต้ portrait slot
+            // ถ้า Border ยังไม่อยู่ใต้ portrait → reparent
             var slotRoot = portrait.GetSlotRoot(pieceIdx);
-            if (slotRoot == null) { pieceIdx++; continue; }
+            if (slotRoot == null || borders[pieceIdx] == null) { pieceIdx++; continue; }
 
             var border = borders[pieceIdx];
-            border.SetParent(slotRoot.transform, false);
+            if (border.parent != slotRoot.transform)
+            {
+                border.SetParent(slotRoot.transform, false);
+                var le = border.gameObject.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (le == null) le = border.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+                le.ignoreLayout = true;
+            }
 
-            var le = border.gameObject.GetComponent<UnityEngine.UI.LayoutElement>();
-            if (le == null) le = border.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-            le.ignoreLayout = true;
-
+            // ตั้ง RectTransform
             var rt = border.GetComponent<RectTransform>();
             rt.localScale = Vector3.one;
             rt.anchorMin = new Vector2(0, 0);
@@ -228,7 +244,6 @@ public class ChessSetup : MonoBehaviour
             rt.anchoredPosition = new Vector2(0, -4f);
             rt.sizeDelta = new Vector2(0, 10f);
 
-            // ตั้ง health fill stretch
             var healthTr = border.Find("health");
             if (healthTr != null)
             {
