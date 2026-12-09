@@ -169,31 +169,73 @@ public class ChessTurnManager : MonoBehaviour
             }
         }
 
-        if (nearestPlayer != null)
+        if (nearestPlayer == null) return;
+
+        // เช็คว่าอยู่ติดกันไหม (ระยะ 1 ช่อง ตรง+เฉียง) → โจมตีแทนเดิน
+        if (IsAdjacent(enemy.cell, nearestPlayer.cell))
         {
-            var moves = enemy.GetMovableCells();
-            
-            // ป้องกันไม่ให้ศัตรูเดินทับช่องที่มีผู้เล่นยืนอยู่
-            moves.RemoveAll(m => playerPieces.Any(p => p.cell == m));
-
-            if (moves.Count > 0)
-            {
-                // Find the move that gets closest to the nearest player
-                Vector2Int bestMove = moves[0];
-                float bestDist = Vector2.Distance(bestMove, nearestPlayer.cell);
-
-                foreach (var m in moves)
-                {
-                    float d = Vector2.Distance(m, nearestPlayer.cell);
-                    if (d < bestDist)
-                    {
-                        bestDist = d;
-                        bestMove = m;
-                    }
-                }
-
-                pieceManager.MovePiece(enemy, bestMove);
-            }
+            EnemyAttackPlayer(enemy, nearestPlayer);
+            return;
         }
+
+        // เดินเข้าหา
+        var moves = enemy.GetMovableCells();
+        moves.RemoveAll(m => playerPieces.Any(p => p.cell == m));
+
+        if (moves.Count > 0)
+        {
+            Vector2Int bestMove = moves[0];
+            float bestDist = Vector2.Distance(bestMove, nearestPlayer.cell);
+            foreach (var m in moves)
+            {
+                float d = Vector2.Distance(m, nearestPlayer.cell);
+                if (d < bestDist) { bestDist = d; bestMove = m; }
+            }
+            pieceManager.MovePiece(enemy, bestMove);
+        }
+    }
+
+    private bool IsAdjacent(Vector2Int a, Vector2Int b)
+    {
+        int dx = Mathf.Abs(a.x - b.x);
+        int dy = Mathf.Abs(a.y - b.y);
+        return dx <= 1 && dy <= 1 && (dx + dy > 0);
+    }
+
+    private void EnemyAttackPlayer(ChessPiece enemy, ChessPiece player)
+    {
+        // คำนวณดาเมจจาก MonsterStatus
+        float damage = 10f;
+        var ms = enemy.GetComponent<MonsterStatus>();
+        if (ms != null)
+            damage = ms.damgeMonster > 0 ? ms.damgeMonster : (ms.monsterSO != null ? ms.monsterSO.damgeMonster : 10f);
+
+        // ลดเลือด player
+        var hm = player.GetComponent<HealthManager>();
+        bool isDead = false;
+        if (hm != null)
+        {
+            hm.takingDamage(damage);
+            if (hm.healthAmount <= 0) isDead = true;
+        }
+
+        Debug.Log($"[EnemyAttack] {enemy.name} ตี {player.name} ด้วยดาเมจ {damage}");
+
+        // knockback 1 บล็อก
+        Vector2Int dir = player.cell - enemy.cell;
+        int pushX = dir.x == 0 ? 0 : (int)Mathf.Sign(dir.x);
+        int pushY = dir.y == 0 ? 0 : (int)Mathf.Sign(dir.y);
+        Vector2Int knockbackCell = player.cell + new Vector2Int(pushX, pushY);
+
+        if (pieceManager.IsInsideBoard(knockbackCell)
+            && pieceManager.IsWalkablePath(knockbackCell)
+            && pieceManager.IsCellEmpty(knockbackCell))
+        {
+            pieceManager.ForceMovePiece(player, knockbackCell);
+            Debug.Log($"[EnemyAttack] {player.name} กระเด็นไป {knockbackCell}");
+        }
+
+        if (isDead)
+            pieceManager.RemovePiece(player.cell);
     }
 }

@@ -251,6 +251,16 @@ public class ChessPieceManager : MonoBehaviour
         }
     }
 
+    /// <summary>ย้าย piece + slide โดยไม่มี stamina/turn logic (ใช้กับ knockback)</summary>
+    public void ForceMovePiece(ChessPiece piece, Vector2Int targetCell)
+    {
+        if (piece == null || !IsInsideBoard(targetCell)) return;
+        pieceMap.Remove(piece.cell);
+        piece.cell = targetCell;
+        pieceMap[targetCell] = piece;
+        StartCoroutine(SlideCoroutineSimple(piece, CellToWorld(targetCell)));
+    }
+
     /// <summary>
     /// ย้าย Piece ไปช่องใหม่ (ไม่เช็ค Rule — เพียงย้าย)
     /// </summary>
