@@ -9,6 +9,13 @@ using UnityEngine;
 /// - หมากฝ่ายศัตรูจะไม่ถูกติด Component นี้
 /// - UI จะถูกอัปเดตผ่าน PlayerManaBar
 ///
+/// Design Document (Group 1.pdf):
+/// - Mana max = 40
+/// - Mana +10 ทุก turn
+/// - โจมตี/ป้องกัน: mana+10
+/// - สกิล: mana-10
+/// - Ultimate: mana-20
+///
 /// Component นี้จะถูกเพิ่มอัตโนมัติโดย ChessPieceManager ตอนวางหมากฝ่ายผู้เล่น
 /// </summary>
 [DisallowMultipleComponent]
@@ -18,9 +25,22 @@ public class PlayerMana : MonoBehaviour
     public const int SkillCount = 3;
 
     [Header("ค่าตั้งต้น (PlayerManaBar จะ override ให้อีกที)")]
-    [Tooltip("ค่า mana สูงสุด")]
-    public float maxMana = 100f;
+    [Tooltip("ค่า mana สูงสุด (Design: 40)")]
+    public float maxMana = 40f;
 
+    [Tooltip("จำนวน mana ที่ได้เมื่อเริ่มเทิร์น (Design: +10)")]
+    public float manaRegenPerTurn = 10f;
+
+    [Tooltip("จำนวน mana ที่ได้เมื่อโจมตี/ป้องกัน (Design: +10)")]
+    public float manaGainOnAction = 10f;
+
+    [Tooltip("จำนวน mana ที่ใช้ต่อ Skill (Design: 10)")]
+    public float skillManaCost = 10f;
+
+    [Tooltip("จำนวน mana ที่ใช้ต่อ Ultimate (Design: 20)")]
+    public float ultimateManaCost = 20f;
+
+    [Header("Legacy: เปอร์เซ็นต์ต้นทุน (ใช้สำหรับ backward compatibility)")]
     [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Normal Attack (25 = 25%)")]
     [Range(0f, 100f)]
     public float normalAttackCostPercent = 25f;
@@ -40,7 +60,7 @@ public class PlayerMana : MonoBehaviour
     public bool startFull = true;
 
     [Header("Runtime (อ่านอย่างเดียว)")]
-    [SerializeField] private float currentMana = 100f;
+    [SerializeField] private float currentMana = 40f;
 
     // ─── Properties ─────────────────────────────────────────────────────────
 
@@ -132,6 +152,36 @@ public class PlayerMana : MonoBehaviour
 
         float amount = maxMana * Mathf.Clamp01(percent / 100f);
         SetMana(currentMana + amount);
+    }
+
+    /// <summary>เติม mana ตอนเริ่มเทิร์น (Design: +10 per turn)</summary>
+    public void RegenOnTurnStart()
+    {
+        if (manaRegenPerTurn <= 0f) return;
+        SetMana(currentMana + manaRegenPerTurn);
+    }
+
+    /// <summary>เติม mana เมื่อโจมตี/ป้องกัน (Design: +10)</summary>
+    public void GainManaOnAction()
+    {
+        if (manaGainOnAction <= 0f) return;
+        SetMana(currentMana + manaGainOnAction);
+    }
+
+    /// <summary>ใช้ mana สำหรับ Skill (Design: -10)</summary>
+    public bool UseSkillMana()
+    {
+        if (currentMana < skillManaCost) return false;
+        UseMana(skillManaCost);
+        return true;
+    }
+
+    /// <summary>ใช้ mana สำหรับ Ultimate (Design: -20)</summary>
+    public bool UseUltimateMana()
+    {
+        if (currentMana < ultimateManaCost) return false;
+        UseMana(ultimateManaCost);
+        return true;
     }
 
     /// <summary>ตั้งค่า mana ตรงๆ (clamp 0..max)</summary>

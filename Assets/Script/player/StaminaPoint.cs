@@ -6,7 +6,7 @@ using UnityEngine.UI;
 /// <summary>
 /// จัดการ Stamina Point ของผู้เล่น (หมากฝ่ายผู้เล่นทั้ง 4 ตัว) พร้อม UI แบบจุด
 ///
-/// - ผู้เล่นแต่ละคนมี stamina point ของตัวเอง สูงสุด 4 point
+/// - ผู้เล่นแต่ละคนมี stamina point ของตัวเอง สูงสุด 5 point (Design Document)
 /// - เมื่อเริ่มเทิร์น player จะได้ +1 point (ทุกเทิร์นเฉพาะเทิร์นของผู้เล่น)
 /// - "เดิน 1 ครั้ง ใช้ 1 stamina point" → ถูกหักจาก ChessPieceManager.MovePiece
 /// - ฟังก์ชันเพิ่ม/ลด เรียกใช้จากที่ไหนก็ได้ เช่น
@@ -18,8 +18,8 @@ public class StaminaPoint : MonoBehaviour
     public static StaminaPoint Instance;
 
     [Header("Settings")]
-    [Tooltip("จำนวน stamina point สูงสุดที่ผู้เล่นแต่ละคนถือได้ (default 4)")]
-    [SerializeField] private int maxStaminaPoint = 4;
+    [Tooltip("จำนวน stamina point สูงสุดที่ผู้เล่นแต่ละคนถือได้ (Design: 5)")]
+    [SerializeField] private int maxStaminaPoint = 5;
     [Tooltip("จำนวน stamina point ที่ได้เมื่อเริ่มเทิร์น (default 1)")]
     [SerializeField] private int staminaPointPerTurn = 1;
     [Tooltip("จำนวนผู้เล่น (default 4)")]

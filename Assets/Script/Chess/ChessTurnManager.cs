@@ -29,6 +29,7 @@ public class ChessTurnManager : MonoBehaviour
         // เริ่มเทิร์นแรกเป็นเทิร์นผู้เล่น → ให้ stamina point กับผู้เล่นทุกคน +1
         StaminaPoint.Instance?.OnPlayerTurnStart();
         SkillUIManager.Instance?.OnPlayerTurnStart();
+        RegenManaForAllPlayers();
     }
 
     private void Update()
@@ -119,9 +120,10 @@ public class ChessTurnManager : MonoBehaviour
                 TurnIndicatorUI.Instance.UpdateTurnText("Player Phase");
             }
 
-            // เริ่มเทิร์นผู้เล่น → ผู้เล่นทุกคนได้ stamina point +1 (สูงสุด 4)
+            // เริ่มเทิร์นผู้เล่น → ผู้เล่นทุกคนได้ stamina point +1 (สูงสุด 5) และ mana +10
             StaminaPoint.Instance?.OnPlayerTurnStart();
             SkillUIManager.Instance?.OnPlayerTurnStart();
+            RegenManaForAllPlayers();
         }
     }
 
@@ -240,5 +242,27 @@ public class ChessTurnManager : MonoBehaviour
 
         if (isDead)
             pieceManager.RemovePiece(player.cell);
+    }
+
+    /// <summary>
+    /// เติม mana ให้ผู้เล่นทุกคนตอนเริ่มเทิร์น (Design: +10 per turn)
+    /// </summary>
+    private void RegenManaForAllPlayers()
+    {
+        if (pieceManager == null) return;
+
+        var allPieces = pieceManager.GetAllPieces();
+        foreach (var piece in allPieces)
+        {
+            if (piece != null && piece.isPlayerPiece)
+            {
+                var mana = piece.GetComponent<PlayerMana>();
+                if (mana != null)
+                {
+                    mana.RegenOnTurnStart();
+                    Debug.Log($"[ChessTurnManager] {piece.name} ได้รับ mana +{mana.manaRegenPerTurn}");
+                }
+            }
+        }
     }
 }
