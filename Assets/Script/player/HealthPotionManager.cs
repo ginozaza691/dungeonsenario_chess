@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -8,6 +7,11 @@ public class HealthPotionManager : MonoBehaviour
     [Header("Health Data (auto-filled from playerGroup)")]
     public float[] maxHealth = new float[4];
     public float[] healthAmount = new float[4];
+    public RectTransform[] health = new RectTransform[4];
+    public RectTransform[] border = new RectTransform[4];
+    public Image[] healthBar = new Image[4];
+    public Image[] subhealth = new Image[4];
+    [SerializeField] float lerpSpeed;
 
     public static HealthPotionManager Instance;
 
@@ -86,7 +90,6 @@ public class HealthPotionManager : MonoBehaviour
             if (hm.death) return;
             hm.healthAmount += healingAmount;
             hm.healthAmount = Mathf.Clamp(hm.healthAmount, 0, hm.maxHealth);
-            // sync local cache
             healthAmount[i] = hm.healthAmount;
         }
     }
