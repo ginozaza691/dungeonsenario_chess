@@ -124,6 +124,13 @@ public class SkillUIManager : MonoBehaviour
             skillUltimateButton.SetPiece(piece, holder);
 
         RefreshActionLock();
+
+        // แสดง action point dots
+        if (ActionPoint.Instance != null)
+        {
+            ActionPoint.Instance.ShowDots();
+            ActionPoint.Instance.RefreshDots(piece.playerIndex);
+        }
     }
 
     /// <summary>ซ่อนบาร์ทั้งหมด</summary>
@@ -136,22 +143,38 @@ public class SkillUIManager : MonoBehaviour
         if (skillUltimateButton != null)
             skillUltimateButton.SetPiece(null, null);
 
+        ActionPoint.Instance?.HideDots();
+
         if (autoOpenOnSelection) CloseSkillBar();
     }
 
-    /// <summary>แจ้งว่าใช้ action ไปแล้ว → ล็อกปุ่ม action ของหมากตัวนั้นจนถึงเทิร์นถัดไป</summary>
+    /// <summary>แจ้งว่าใช้ action ไปแล้ว → ลด action point 1 จุด + ล็อกปุ่มถ้าหมดจุด</summary>
     public void NotifyActionUsed(ChessPiece piece)
     {
-        if (piece != null)
+        if (piece == null) return;
+
+        // ลด action point
+        if (ActionPoint.Instance != null)
+        {
+            ActionPoint.Instance.UsePoint(piece.playerIndex);
+            ActionPoint.Instance.RefreshDots(piece.playerIndex);
+
+            // หมดจุด → ล็อก action
+            if (!ActionPoint.Instance.HasPoints(piece.playerIndex))
+                piece.hasUsedActionThisTurn = true;
+        }
+        else
+        {
             piece.hasUsedActionThisTurn = true;
+        }
 
         RefreshActionLock();
     }
 
-    /// <summary>เรียกเมื่อเริ่มเทิร์นผู้เล่น → ปลดล็อก action</summary>
+    /// <summary>เรียกเมื่อเริ่มเทิร์นผู้เล่น → ปลดล็อก action + รีเซ็ต action point</summary>
     public void OnPlayerTurnStart()
     {
-        // สถานะต่อชิ้นถูกรีเซ็ตใน ChessTurnManager.SwitchTurn แล้ว
+        ActionPoint.Instance?.OnPlayerTurnStart();
         RefreshActionLock();
     }
 
@@ -176,16 +199,20 @@ public class SkillUIManager : MonoBehaviour
 
     // ─── ภายใน ──────────────────────────────────────────────────────
 
-    /// <summary>ปุ่ม action (อาวุธ/เติม mana/โจมตีปกติ) จะเทาเมื่อหมากใช้ action ไปแล้ว</summary>
+    /// <summary>ปุ่ม action จะเทาเมื่อ action point หมด</summary>
     private void RefreshActionLock()
     {
-        bool interactable = !ActionUsedThisTurn;
+        bool hasAP = true;
+        if (_currentPiece != null && ActionPoint.Instance != null)
+            hasAP = ActionPoint.Instance.HasPoints(_currentPiece.playerIndex);
+
+        bool interactable = hasAP && !ActionUsedThisTurn;
 
         if (weaponSkillButton != null) weaponSkillButton.SetInteractable(interactable);
         if (manaRefillButton != null) manaRefillButton.SetInteractable(interactable);
         if (normalAttackButton != null) normalAttackButton.SetInteractable(interactable);
 
-        // ปุ่ม Skill/Ultimate ไม่ล็อก เพื่อให้กดสะสมชาร์จได้ (จำกัดด้วย mana)
-        if (skillUltimateButton != null) skillUltimateButton.SetInteractable(true);
+        // Skill/Ultimate ล็อกเมื่อหมด action point
+        if (skillUltimateButton != null) skillUltimateButton.SetInteractable(hasAP);
     }
 }
