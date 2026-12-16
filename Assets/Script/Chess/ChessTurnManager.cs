@@ -97,6 +97,12 @@ public class ChessTurnManager : MonoBehaviour
                 p.hasMovedThisTurn = false;
                 p.hasUsedActionThisTurn = false;
             }
+            // tick debuff ทุกเทิร์น monster
+            if (!p.isPlayerPiece && isPlayerTurn)
+            {
+                var ms = p.GetComponent<MonsterStatus>();
+                if (ms != null) ms.TickDebuff();
+            }
         }
 
         Debug.Log("[ChessTurnManager] Turn switched to " + (isPlayerTurn ? "Player" : "Enemy"));
@@ -208,7 +214,7 @@ public class ChessTurnManager : MonoBehaviour
         float damage = 10f;
         var ms = enemy.GetComponent<MonsterStatus>();
         if (ms != null)
-            damage = ms.damgeMonster > 0 ? ms.damgeMonster : (ms.monsterSO != null ? ms.monsterSO.damgeMonster : 10f);
+            damage = ms.GetEffectiveDamage();
 
         // ลดเลือด player
         var hm = player.GetComponent<HealthManager>();
