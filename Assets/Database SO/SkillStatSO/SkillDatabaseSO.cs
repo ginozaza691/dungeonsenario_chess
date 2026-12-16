@@ -27,6 +27,16 @@ public class SkillDatabaseSO : ScriptableObject
    [Tooltip("ค่า flat bonus ที่บวกเพิ่มหลังคูณแล้ว")]
    public float skillDamageBonus = 0f;
 
+   [Header("AOE Ultimate")]
+   [Tooltip("สกิลนี้ตี enemy ทั้งหมดในระยะ attackRange")]
+   public bool isAOE = false;
+   [Tooltip("Enemy ที่ HP% ต่ำกว่านี้จะตายทันที (0 = ปิด, 0.3 = 30%)")]
+   [Range(0f, 1f)] public float instantKillThreshold = 0f;
+   [Tooltip("ลดดาเมจ enemy ที่รอดได้กี่ % (0.5 = ลด 50%)")]
+   [Range(0f, 1f)] public float debuffDamageReduction = 0f;
+   [Tooltip("Debuff อยู่กี่เทิร์น")]
+   public int debuffTurns = 0;
+
    [Header("Effect")]
    [Tooltip("เว้นว่าง = ไม่เสกเอฟเฟกต์")]
    public GameObject effectPrefab;

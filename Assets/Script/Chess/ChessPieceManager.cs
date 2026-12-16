@@ -591,6 +591,13 @@ public class ChessPieceManager : MonoBehaviour
         // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill2, 2=Ultimate)
         int skillIndex = ResolveSkillIndex(attacker);
 
+        // AOE Ultimate: ตี enemy ทั้งหมดในระยะ + instant kill + debuff
+        if (currentSelectedSkill != null && currentSelectedSkill.isAOE)
+        {
+            ExecuteAOEUltimate(attacker, skillIndex);
+            return;
+        }
+
         // เช็ค mana ก่อนใช้สกิล (ถ้า mana ไม่พอและเปิด prevent ไว้ → ยกเลิก)
         PlayerMana attackerMana = attacker.GetComponent<PlayerMana>();
         if (attackerMana != null && !attackerMana.CanUseSkill(skillIndex))
@@ -700,6 +707,113 @@ public class ChessPieceManager : MonoBehaviour
         {
             ChessTurnManager.Instance.OnPieceMoved(attacker); // สั่งสลับเทิร์น
         }
+    }
+
+    // ─── AOE Ultimate ───
+
+    private void ExecuteAOEUltimate(ChessPiece attacker, int skillIndex)
+    {
+        var skill = currentSelectedSkill;
+        AttackManager atk = attacker.GetComponent<AttackManager>();
+        float baseDmg = 10f;
+        if (atk != null && atk.playerStatus_Chess != null)
+            baseDmg = atk.playerStatus_Chess.BaseDamage;
+        float damage = (baseDmg * skill.skillDamageMultiplier) + skill.skillDamageBonus;
+
+        // หา enemy ทั้งหมดในระยะ attackRange
+        var targets = new System.Collections.Generic.List<ChessPiece>();
+        Vector2Int[] range = skill.attackRange;
+        if (range == null || range.Length == 0)
+        {
+            // fallback: ใช้ AttackStyle
+            if (atk != null) range = GetAttackStyleOffsets(atk.attackStyle);
+        }
+        if (range != null)
+        {
+            foreach (var offset in range)
+            {
+                Vector2Int cell = attacker.cell + offset;
+                ChessPiece p = GetPieceAt(cell);
+                if (p != null && p.isPlayerPiece != attacker.isPlayerPiece)
+                    targets.Add(p);
+            }
+        }
+
+        Debug.Log($"[AOE Ultimate] {attacker.name} ใช้ '{skill.skillName}' โจมตี {targets.Count} เป้าหมายด้วยดาเมจ {damage}");
+
+        // effect บนตัว caster
+        CombatEffect.Play(this, attacker.gameObject, null);
+        SpawnSkillEffect(attacker, attacker, skillIndex); // effect ที่ตัว caster
+
+        // ตีแต่ละตัว
+        var dead = new System.Collections.Generic.List<Vector2Int>();
+        foreach (var t in targets)
+        {
+            CombatEffect.PlayHit(this, t.gameObject);
+
+            // ลดเลือด
+            MonsterHealthBar mhb = t.GetComponent<MonsterHealthBar>();
+            bool isDead = false;
+            if (mhb != null)
+            {
+                // instant kill check
+                float hpPercent = mhb.maxHealth > 0 ? mhb.healthAmount / mhb.maxHealth : 1f;
+                if (skill.instantKillThreshold > 0 && hpPercent <= skill.instantKillThreshold)
+                {
+                    mhb.healthAmount = 0;
+                    isDead = true;
+                    Debug.Log($"[AOE Ultimate] {t.name} instant kill! (HP {hpPercent:P0})");
+                }
+                else
+                {
+                    mhb.takingDamage(damage);
+                    if (mhb.healthAmount <= 0) isDead = true;
+                }
+            }
+            else
+            {
+                // player target (shouldn't happen but safe)
+                var hm = t.GetComponent<HealthManager>();
+                if (hm != null) { hm.takingDamage(damage); if (hm.healthAmount <= 0) isDead = true; }
+            }
+
+            if (isDead)
+            {
+                dead.Add(t.cell);
+            }
+            else
+            {
+                // debuff ตัวที่รอด
+                if (skill.debuffDamageReduction > 0 && skill.debuffTurns > 0)
+                {
+                    var ms = t.GetComponent<MonsterStatus>();
+                    if (ms != null)
+                    {
+                        ms.ApplyDebuff(skill.debuffDamageReduction, skill.debuffTurns);
+                        Debug.Log($"[AOE Ultimate] {t.name} debuffed! -{skill.debuffDamageReduction:P0} dmg for {skill.debuffTurns} turns");
+                    }
+                }
+            }
+        }
+
+        // ลบตัวที่ตาย
+        foreach (var cell in dead)
+            RemovePiece(cell);
+
+        // หัก mana + ชาร์จ ultimate
+        PlayerMana attackerMana = attacker.GetComponent<PlayerMana>();
+        attackerMana?.ConsumeForSkill(skillIndex);
+        UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
+        if (skillIndex == 2) attackerCharge?.ConsumeUltimate();
+
+        // จบเทิร์น
+        ClearHighlight();
+        selectedPiece = null;
+        currentSelectedSkill = null;
+        PieceStateManager.Instance.SetIDLE();
+        if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+        if (ChessTurnManager.Instance != null)
+            ChessTurnManager.Instance.OnPieceMoved(attacker);
     }
 
     /// <summary>
