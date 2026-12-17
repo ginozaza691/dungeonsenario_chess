@@ -314,8 +314,8 @@ public class ChessPieceManager : MonoBehaviour
         if (ChessTurnManager.Instance != null)
             ChessTurnManager.Instance.OnPieceMoved(piece);
 
-        // ถ้ายังมี stamina เหลือ → เลือกตัวนั้นใหม่ทันทีเพื่อเดินต่อ
-        if (piece.isPlayerPiece && !piece.hasMovedThisTurn)
+        // เลือกตัวนั้นใหม่เสมอหลังเดิน: ถ้า stamina เหลือจะโชว์ช่องเดินต่อ, ถ้าหมดก็คงเลือกไว้ใช้สกิล (ไม่มี highlight ช่องเดิน)
+        if (piece.isPlayerPiece && !piece.isStunned)
         {
             SelectPiece(piece);
         }
@@ -432,6 +432,23 @@ public class ChessPieceManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// แสดง highlight ช่องเดินของหมาก — ถ้าเดินไม่ได้ (stamina หมด/สตัน) โชว์แค่ช่องที่เลือก คืนจำนวนช่องที่เดินได้
+    /// </summary>
+    public int ShowMoveHighlight(ChessPiece piece)
+    {
+        piece.CalculateMoves(out List<Vector2Int> moves, out List<Vector2Int> unwalkable);
+
+        bool canMove = !piece.isStunned;
+        if (piece.isPlayerPiece && StaminaPoint.Instance != null &&
+            !StaminaPoint.Instance.CanAfford(piece.playerIndex, 1))
+            canMove = false;
+        if (!canMove) { moves.Clear(); unwalkable?.Clear(); }
+
+        ShowHighlight(piece.cell, moves, unwalkable);
+        return moves.Count;
+    }
+
     public void ClearHighlight()
     {
         if (highlightTilemap != null)
@@ -490,7 +507,8 @@ public class ChessPieceManager : MonoBehaviour
             // 2. คลิก Piece ฝ่ายเดียวกัน → เปลี่ยนไปเลือก Piece ใหม่เสมอ
             else if (clickedPiece != null && clickedPiece.isPlayerPiece == selectedPiece.isPlayerPiece)
             {
-                if (!clickedPiece.hasMovedThisTurn)
+                // เลือกได้เสมอ (ถึง stamina หมดก็ยังใช้สกิลได้) — บล็อกเฉพาะตอนสตัน
+                if (!clickedPiece.isStunned)
                 {
                     SelectPiece(clickedPiece);
                 }
@@ -524,7 +542,7 @@ public class ChessPieceManager : MonoBehaviour
         else
         {
             // ยังไม่มี Piece ที่เลือก
-            if (clickedPiece != null && clickedPiece.isPlayerPiece && !clickedPiece.hasMovedThisTurn)
+            if (clickedPiece != null && clickedPiece.isPlayerPiece && !clickedPiece.isStunned)
                 SelectPiece(clickedPiece);
         }
     }
@@ -539,10 +557,9 @@ public class ChessPieceManager : MonoBehaviour
         // ทุกครั้งที่เลือก Piece ใหม่ รีเซ็ต state เป็น IDLE
         PieceStateManager.Instance.SetIDLE();
 
-        piece.CalculateMoves(out List<Vector2Int> moves, out List<Vector2Int> unwalkable);
-        ShowHighlight(piece.cell, moves, unwalkable);
+        int moveCount = ShowMoveHighlight(piece);
 
-        Debug.Log($"[ChessPieceManager] เลือก Piece ที่ช่อง {piece.cell} | เดินได้ {moves.Count} ช่อง");
+        Debug.Log($"[ChessPieceManager] เลือก Piece ที่ช่อง {piece.cell} | เดินได้ {moveCount} ช่อง");
 
         // Clear attack range highlight เมื่อเปลี่ยน piece
         ClearAttackHighlight();
@@ -581,12 +598,21 @@ public class ChessPieceManager : MonoBehaviour
             if (currentSelectedSkill == holder.normalAttack) return 1;
         }
 
-        return 0;
+        // สกิลอื่น (สกิลอาวุธ) = Skill 2 ตาม Design: หัก mana แต่ไม่ชาร์จ ultimate
+        return 3;
     }
+
+    /// <summary>ระยะโจมตีปกติตาม Design: 1 ช่องซ้ายหรือขวา (แกน X)</summary>
+    public static readonly Vector2Int[] NormalAttackOffsets = { new Vector2Int(-1, 0), new Vector2Int(1, 0) };
 
     public void AttackPiece(ChessPiece attacker, ChessPiece target)
     {
         if (attacker == null || target == null) return;
+
+        // action = 0 → โจมตี/สกิล/อัลติไม่ได้ (กันกรณีเลือกสกิลค้างไว้ก่อนจุดหมด)
+        if (attacker.isPlayerPiece && ActionPoint.Instance != null &&
+            !ActionPoint.Instance.HasPoints(attacker.playerIndex))
+            return;
 
         // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill2, 2=Ultimate)
         int skillIndex = ResolveSkillIndex(attacker);
@@ -683,8 +709,10 @@ public class ChessPieceManager : MonoBehaviour
             RemovePiece(target.cell);
         }
 
-        // หัก mana ของสกิลที่ใช้
+        // หัก mana ของสกิลที่ใช้ / โจมตีปกติได้ mana คืน
         attackerMana?.ConsumeForSkill(skillIndex);
+        if (skillIndex == 0 && PlayerManaBar.Instance != null)
+            attackerMana?.RegenPercent(PlayerManaBar.Instance.attackManaGainPercent);
 
         // ชาร์จ ultimate: ใช้ Skill ประจำตัว +25% / ใช้ Ultimate แล้วรีเซ็ต
         UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
@@ -699,8 +727,8 @@ public class ChessPieceManager : MonoBehaviour
         PieceStateManager.Instance.SetIDLE();
         if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
 
-        // โจมตีปกติ (index 0) = ใช้ action → ล็อกปุ่ม action ของหมากตัวนี้จนถึงเทิร์นผู้เล่นถัดไป
-        if (skillIndex == 0 && SkillUIManager.Instance != null)
+        // ใช้ action (ปกติ/สกิล/อัลติ) → ลด action dot 1 จุดของหมากตัวนี้ + ล็อกเมื่อหมดจุด
+        if (SkillUIManager.Instance != null)
             SkillUIManager.Instance.NotifyActionUsed(attacker);
 
         if (ChessTurnManager.Instance != null)
@@ -812,6 +840,8 @@ public class ChessPieceManager : MonoBehaviour
         currentSelectedSkill = null;
         PieceStateManager.Instance.SetIDLE();
         if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+        // ใช้ action (อัลติ AOE) → ลด action dot 1 จุดของหมากตัวนี้
+        if (SkillUIManager.Instance != null) SkillUIManager.Instance.NotifyActionUsed(attacker);
         if (ChessTurnManager.Instance != null)
             ChessTurnManager.Instance.OnPieceMoved(attacker);
     }
@@ -830,6 +860,7 @@ public class ChessPieceManager : MonoBehaviour
         {
             case 1: usedSkill = holder.skill2 != null ? holder.skill2 : holder.normalAttack; break;
             case 2: usedSkill = holder.ultimate; break;
+            case 3: usedSkill = currentSelectedSkill; break;
             default: usedSkill = holder.normalAttack; break;
         }
 

@@ -12,7 +12,8 @@ Work log: [`chess_history.md`](chess_history.md).
 
 ## Resources (per player piece)
 - **Stamina Point** (`StaminaPoint.cs`): dots at `StaminaPoint > AllStaminaPlayer > stamina1..4`. +1 per player turn (max 4), moving costs 1 (`ChessPieceManager.MovePiece`). Only existing players' dots are shown.
-- **Mana** (`PlayerMana.cs` + `PlayerManaBar.cs`): bars at `PlayerManaBar > ManaBorder (1..4) > mana > submana`. Normal Attack / Skill 2 / Ultimate each cost a percentage (`normalAttackCostPercent`, `skill2CostPercent`, `ultimateCostPercent`, default 25%). Regenerates `regenPercentPerTurn` (default 10%) at the start of each player turn.
+- **Mana** (`PlayerMana.cs` + `PlayerManaBar.cs`): bars at `PlayerManaBar > ManaBorder (1..4) > mana > submana`. Combat Rules (issue #14): Attack +10 (`attackManaGainPercent`), Defend (`ManaRefillButton`) +10, Skill 1 / Skill 2 (weapon) -10 (`skill2CostPercent`), Ultimate -20 (`ultimateCostPercent`); `normalAttackCostPercent` = 0. Skill index: 0 Normal, 1 character skill, 2 Ultimate, 3 weapon/other skill. Regenerates `regenPercentPerTurn` (default 10%) at the start of each player turn.
+- **Action Point** (`ActionPoint.cs`): 2 dots per piece per turn; attack / defend / skill 1 / skill 2 / ultimate each cost 1. At 0 the bar locks and `ChessPieceManager.AttackPiece` refuses the action.
 - **Ultimate Charge** (`UltimateCharge.cs`): 0..100 per piece, +`chargePerSkillUse` (25) per character-skill use, Ultimate only at 100% and consumes it.
 - `PlayerMana` + `UltimateCharge` + `playerIndex` (0-3) are added automatically in `ChessPieceManager.PlacePiece`.
 
@@ -20,6 +21,9 @@ Work log: [`chess_history.md`](chess_history.md).
 - Four buttons on the bar, left to right: Weapon Skill (`WeaponSkillButton`, item hook), Mana Refill (`ManaRefillButton`, +10%), Normal Attack (`SkillButtonUI` with `useAttackStyle`), Skill+Ultimate (`SkillUltimateButton`, gray charge bar + pulsing glow at 100%).
 - `SkillButtonUI` owns selection/highlight; it exposes `handlePointerClick` so wrapper buttons can own the click, and falls back to `AttackManager.attackStyle` range when a skill has no `attackRange`.
 - Player turn ends only via the `EndT` button (`ChessTurnManager.EndPlayerTurn`); the enemy turn still auto-ends when every enemy piece moved.
+- Normal attack targets only 1 cell left/right (`ChessPieceManager.NormalAttackOffsets`); skills keep their own `attackRange`.
+- Knockback pushes the target 1 cell away and is skipped when that cell is off the board, not a walkable path (platform edge) or occupied.
+- A piece is always selectable (skills stay usable when stamina is out; the move highlight is hidden). Only `ChessPiece.isStunned` blocks selection.
 - Selecting a piece highlights its player UI (`PlayerUIHighlight` + `UIGlowOutline` for stamina dots).
 - Weapon/Mana/Normal buttons lock per piece after an action (`ChessPiece.hasUsedActionThisTurn`); Skill/Ultimate stays usable (limited by mana/charge).
 - The legacy `ActionPieceMenu` / `action` / `piece` tab flow was removed.
