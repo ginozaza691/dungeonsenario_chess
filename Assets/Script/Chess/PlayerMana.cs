@@ -14,8 +14,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class PlayerMana : MonoBehaviour
 {
-    /// <summary>จำนวนสกิลที่รองรับ (Normal Attack, Skill 2, Ultimate)</summary>
-    public const int SkillCount = 3;
+    /// <summary>จำนวนสกิลที่รองรับ (Normal Attack, Skill ตัวละคร, Ultimate, Skill อาวุธ)</summary>
+    public const int SkillCount = 4;
 
     [Header("ค่าตั้งต้น (PlayerManaBar จะ override ให้อีกที)")]
     [Tooltip("ค่า mana สูงสุด")]
@@ -23,15 +23,15 @@ public class PlayerMana : MonoBehaviour
 
     [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Normal Attack (25 = 25%)")]
     [Range(0f, 100f)]
-    public float normalAttackCostPercent = 25f;
+    public float normalAttackCostPercent = 0f;
 
     [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Skill 2 (25 = 25%)")]
     [Range(0f, 100f)]
-    public float skill2CostPercent = 25f;
+    public float skill2CostPercent = 10f;
 
     [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Ultimate (25 = 25%)")]
     [Range(0f, 100f)]
-    public float ultimateCostPercent = 25f;
+    public float ultimateCostPercent = 20f;
 
     [Tooltip("เมื่อ mana ไม่พอ ห้ามใช้สกิลนั้น")]
     public bool preventSkillWhenInsufficient = true;
@@ -78,6 +78,7 @@ public class PlayerMana : MonoBehaviour
             case 0:  return normalAttackCostPercent;
             case 1:  return skill2CostPercent;
             case 2:  return ultimateCostPercent;
+            case 3:  return skill2CostPercent; // สกิลอาวุธ = ราคาเดียวกับสกิล
             default: return 0f;
         }
     }

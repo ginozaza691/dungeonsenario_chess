@@ -150,10 +150,7 @@ public class SkillButtonUI : MonoBehaviour, IPointerClickHandler
             // คืน movement highlight กลับมา
             ChessPiece sel = manager.GetSelectedPiece();
             if (sel != null)
-            {
-                sel.CalculateMoves(out var moves, out var unwalk);
-                manager.ShowHighlight(sel.cell, moves, unwalk);
-            }
+                manager.ShowMoveHighlight(sel); // เช็ค stamina/สตันในตัว
             return;
         }
 
@@ -187,10 +184,11 @@ public class SkillButtonUI : MonoBehaviour, IPointerClickHandler
 
             // Normal Attack ไม่ใช่สกิล → ดาเมจใช้จาก AttackManager ตามเดิม
             manager.currentSelectedSkill = null;
-            manager.ShowAttackRangeByStyle(selected.cell, atk.attackStyle, attackStyleColor);
+            // Design: โจมตีปกติเลือกได้แค่ 1 ช่องซ้าย/ขวา
+            manager.ShowAttackRangeHighlight(selected.cell, ChessPieceManager.NormalAttackOffsets, attackStyleColor);
 
             // ตรวจหา enemy ในระยะโจมตีและเปลี่ยนสีเป็นสีเขียว
-            atk.HighlightEnemiesInAttackRange(manager, selected.cell, selected.isPlayerPiece);
+            atk.HighlightEnemiesInAttackRange(manager, selected.cell, selected.isPlayerPiece, ChessPieceManager.NormalAttackOffsets);
             
             return;
         }

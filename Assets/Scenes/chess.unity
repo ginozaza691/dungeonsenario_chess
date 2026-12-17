@@ -24549,9 +24549,9 @@ MonoBehaviour:
     manaFill: {fileID: 1849622937}
     subManaFill: {fileID: 2127407225}
   maxMana: 100
-  normalAttackCostPercent: 25
-  skill2CostPercent: 25
-  ultimateCostPercent: 25
+  normalAttackCostPercent: 0
+  skill2CostPercent: 10
+  ultimateCostPercent: 20
   preventSkillWhenInsufficient: 1
   regenOnPlayerTurn: 1
   regenPercentPerTurn: 10

@@ -137,11 +137,11 @@ public class AttackManager : MonoBehaviour
     /// <summary>
     /// ตรวจหา Enemy ในระยะโจมตีและเปลี่ยนสี Highlight ของช่องที่มี Enemy เป็นสีเขียว
     /// </summary>
-    public void HighlightEnemiesInAttackRange(ChessPieceManager manager, Vector2Int casterCell, bool isPlayerPiece)
+    public void HighlightEnemiesInAttackRange(ChessPieceManager manager, Vector2Int casterCell, bool isPlayerPiece, Vector2Int[] offsets = null)
     {
         if (manager == null || manager.highlightTilemap == null) return;
 
-        Vector2Int[] offsets = manager.GetAttackStyleOffsets(attackStyle);
+        if (offsets == null) offsets = manager.GetAttackStyleOffsets(attackStyle);
         if (offsets == null || offsets.Length == 0) return;
 
         if (_enemyHighlightTile == null)

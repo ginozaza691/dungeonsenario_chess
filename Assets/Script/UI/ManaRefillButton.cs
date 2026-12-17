@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// ปุ่มสี่เหลี่ยมสีฟ้า: เติม mana ให้หมากที่เลือกอยู่ตามเปอร์เซ็นต์ที่กำหนด (default 10%)
+/// ปุ่ม "ป้องกัน" ตาม Design: ใช้ action 1 จุด แล้วเติม mana ให้หมากที่เลือกอยู่ (default +10%)
 /// ใช้ได้ 1 ครั้งต่อเทิร์นต่อหมาก (เหมือน action อื่น)
 /// </summary>
 public class ManaRefillButton : MonoBehaviour, IPointerClickHandler
