@@ -89,15 +89,8 @@ public class SkillUltimateButton : MonoBehaviour, IPointerClickHandler
         skillButton.ToggleSelection();
     }
 
-    /// <summary>
-    /// สกิลประจำตัว: ใช้ช่อง skill2 ถ้ามี ไม่งั้น fallback ไปที่ normalAttack
-    /// (ตัวละครในโปรเจกต์นี้ยังไม่ได้ตั้ง skill2)
-    /// </summary>
-    private SkillDatabaseSO ResolveSkill()
-    {
-        if (_holder == null) return null;
-        return _holder.skill2 != null ? _holder.skill2 : _holder.normalAttack;
-    }
+    /// <summary>Skill 2 จากอาวุธที่สวมใส่ (ไม่มีอาวุธ = null)</summary>
+    private SkillDatabaseSO ResolveSkill() => _holder != null ? _holder.Skill2 : null;
 
     /// <summary>เปิด/ปิดปุ่ม (ไม่ล็อกตาม action — จำกัดด้วย mana/ชาร์จ)</summary>
     public void SetInteractable(bool value)
