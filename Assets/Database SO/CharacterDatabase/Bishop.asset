@@ -21,3 +21,5 @@ MonoBehaviour:
   chaBaseDfs: 0
   meleeSpeed: 1
   walkSpeed: 8
+  turnPointPlayer: 0
+  weaponType: 5
