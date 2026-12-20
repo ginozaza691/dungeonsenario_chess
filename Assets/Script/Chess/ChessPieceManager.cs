@@ -696,14 +696,15 @@ public class ChessPieceManager : MonoBehaviour
         // 4. ลดเลือด Target
         bool isDead = false;
         MonsterHealthBar mhb = target.GetComponent<MonsterHealthBar>();
+        MonsterStatus targetStatus = target.GetComponent<MonsterStatus>();
         HealthManager hm = target.GetComponent<HealthManager>();
 
         for (int h = 0; h < hits && !isDead; h++)
         {
             if (mhb != null)
             {
-                // monster — ใช้ MonsterHealthBar
-                mhb.takingDamage(damage);
+                // monster — ใช้ MonsterHealthBar (หัก defense ของศัตรูก่อน)
+                mhb.takingDamage(targetStatus != null ? targetStatus.ApplyDefense(damage) : damage);
                 if (mhb.healthAmount <= 0) isDead = true;
             }
             else if (hm != null)
@@ -814,7 +815,7 @@ public class ChessPieceManager : MonoBehaviour
                 }
                 else
                 {
-                    mhb.takingDamage(damage);
+                    mhb.takingDamage(status != null ? status.ApplyDefense(damage) : damage);
                     if (mhb.healthAmount <= 0) isDead = true;
                 }
             }
@@ -832,13 +833,13 @@ public class ChessPieceManager : MonoBehaviour
             else
             {
                 // debuff ตัวที่รอด
-                if (skill.debuffDamageReduction > 0 && skill.debuffTurns > 0)
+                if (skill.debuffDefenseReduction > 0 && skill.debuffTurns > 0)
                 {
                     var ms = t.GetComponent<MonsterStatus>();
                     if (ms != null)
                     {
-                        ms.ApplyDebuff(skill.debuffDamageReduction, skill.debuffTurns);
-                        Debug.Log($"[AOE Ultimate] {t.name} debuffed! -{skill.debuffDamageReduction:P0} dmg for {skill.debuffTurns} turns");
+                        ms.ApplyDebuff(skill.debuffDefenseReduction, skill.debuffTurns);
+                        Debug.Log($"[AOE Ultimate] {t.name} อ่อนแอ! -{skill.debuffDefenseReduction:P0} defense for {skill.debuffTurns} turns");
                     }
                 }
 

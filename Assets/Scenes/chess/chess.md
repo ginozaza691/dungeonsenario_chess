@@ -23,7 +23,7 @@ Work log: [`chess_history.md`](chess_history.md).
 - `SkillHolder.Equip/Unequip/CanEquip`: a character only equips its own weapon type (`CharacterSO.weaponType` vs `WeaponSO.itemType`): King = `sword`, Bishop = `magic`, others `none`.
 - Design: the Ultimate charges (+25) from both weapon skills (Skill 1 and Skill 2) only. Characters without a weapon charge it through the temporary Skill 1 fallback.
 - The King prefab starts with `Sword` (Skill 1 `SwordSkill1_KnockbackStrike`, Skill 2 `SwordSkill2_Tornado` in `Assets/Database SO/SkillStatSO/Skill`).
-- King Ultimate (`kingUltimate.asset`, issue #18): AOE on the 8 cells around the King, damage x2 + 50, instant kill below 25% HP (not immune/boss), survivors get 50% damage debuff for 2 turns and are stunned 1 turn (`SkillDatabaseSO.stunTurns` -> `ChessPiece.stunTurns`: a stunned piece loses its next turn via `hasMovedThisTurn`, the counter drops when its team's turn ends). Not done yet: defense debuff, level-based instant kill, VFX/SFX.
+- King Ultimate (`kingUltimate.asset`, issue #18): AOE on the 8 cells around the King, damage x2 + 50, instant kill below 25% HP only (not immune/boss; no level rule), survivors are weakened (-50% defense for 2 turns, `debuffDefenseReduction`) and stunned 1 turn (`SkillDatabaseSO.stunTurns` -> `ChessPiece.stunTurns`: a stunned piece loses its next turn via `hasMovedThisTurn`, the counter drops when its team's turn ends). VFX/SFX pending (needs animation).
 - Skill data knobs on `SkillDatabaseSO`: `knockbackDistance` (default 1), `damageOnCollision` (second hit when the push is blocked), `pullAllEnemies` (AOE pre-step: every enemy moves 1 cell toward the caster on X, never into blocked/unwalkable cells).
 - AOE skills cast by clicking any highlighted cell (no enemy needed).
 
@@ -33,6 +33,7 @@ Work log: [`chess_history.md`](chess_history.md).
 - `SkillButtonUI` owns selection/highlight; it exposes `handlePointerClick` so wrapper buttons can own the click, and falls back to `AttackManager.attackStyle` range when a skill has no `attackRange`.
 - Player turn ends only via the `EndT` button (`ChessTurnManager.EndPlayerTurn`); the enemy turn still auto-ends when every enemy piece moved.
 - Normal attack targets only 1 cell left/right (`ChessPieceManager.NormalAttackOffsets`); skills keep their own `attackRange`.
+- Damage to monsters = damage - defense (min 1) via `MonsterStatus.ApplyDefense`; `GetEffectiveDefense` includes the weaken debuff. Monster damage to players ignores defense (player defense is 0).
 - Knockback pushes the target 1 cell away and is skipped when that cell is off the board, not a walkable path (platform edge) or occupied.
 - A piece is always selectable (skills stay usable when stamina is out; the move highlight is hidden). Only `ChessPiece.isStunned` blocks selection.
 - Selecting a piece highlights its player UI (`PlayerUIHighlight` + `UIGlowOutline` for stamina dots).

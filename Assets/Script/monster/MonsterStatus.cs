@@ -18,16 +18,20 @@ public Sprite monsterIcon;
 public MonsterSO monsterSO;
 
 [Header("Debuff")]
-public float damageReduction = 0f; // 0 = ไม่โดน debuff, 0.5 = ลด 50%
+[Tooltip("สัดส่วน defense ที่ลดจาก debuff อ่อนแอ")]
+public float defenseReduction = 0f;
 public int debuffTurnsLeft = 0;
 
-/// <summary>ดาเมจจริงหลังคิด debuff</summary>
-public float GetEffectiveDamage() => damgeMonster * (1f - damageReduction);
+/// <summary>defense จริงหลังคิด debuff อ่อนแอ</summary>
+public float GetEffectiveDefense() => defenseMonster * (1f - defenseReduction);
 
-/// <summary>ใส่ debuff ลดดาเมจ</summary>
+/// <summary>ดาเมจที่โดนจริง = ดาเมจ - defense (ขั้นต่ำ 1)</summary>
+public float ApplyDefense(float damage) => Mathf.Max(1f, damage - GetEffectiveDefense());
+
+/// <summary>ใส่ debuff อ่อนแอ (ลด defense)</summary>
 public void ApplyDebuff(float reduction, int turns)
 {
-    damageReduction = Mathf.Max(damageReduction, reduction);
+    defenseReduction = Mathf.Max(defenseReduction, reduction);
     debuffTurnsLeft = Mathf.Max(debuffTurnsLeft, turns);
 }
 
@@ -36,7 +40,7 @@ public void TickDebuff()
 {
     if (debuffTurnsLeft <= 0) return;
     debuffTurnsLeft--;
-    if (debuffTurnsLeft <= 0) damageReduction = 0f;
+    if (debuffTurnsLeft <= 0) defenseReduction = 0f;
 }
 
 private void Start() {

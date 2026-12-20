@@ -219,7 +219,7 @@ public class ChessTurnManager : MonoBehaviour
         float damage = 10f;
         var ms = enemy.GetComponent<MonsterStatus>();
         if (ms != null)
-            damage = ms.GetEffectiveDamage();
+            damage = ms.damgeMonster;
 
         // ลดเลือด player
         var hm = player.GetComponent<HealthManager>();
