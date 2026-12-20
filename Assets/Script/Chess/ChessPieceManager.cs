@@ -298,6 +298,7 @@ public class ChessPieceManager : MonoBehaviour
     private System.Collections.IEnumerator SlideCoroutine(ChessPiece piece, Vector3 targetPos)
     {
         isSliding = true;
+        SetAnim(piece, "walking", true);
         Transform t = piece.transform;
         while (Vector3.Distance(t.position, targetPos) > 0.01f)
         {
@@ -305,6 +306,7 @@ public class ChessPieceManager : MonoBehaviour
             yield return null;
         }
         t.position = targetPos;
+        SetAnim(piece, "walking", false);
         isSliding = false;
 
         // เดิน 1 ครั้งใช้ stamina point 1 point (เฉพาะหมากฝ่ายผู้เล่น)
@@ -610,6 +612,28 @@ public class ChessPieceManager : MonoBehaviour
 
     private static bool IsSkillIndex(int skillIndex) => skillIndex == 1 || skillIndex == 3;
 
+    /// <summary>ชื่อ trigger ใน Animator ตามสกิล (0=attack, 2=ultimate, อื่นๆ=skill)</summary>
+    private static string AttackAnim(int skillIndex) => skillIndex == 0 ? "attack" : skillIndex == 2 ? "ultimate" : "skill";
+
+    /// <summary>
+    /// สั่ง Animator ของหมาก: value = null → trigger, มีค่า → bool
+    /// ข้ามเงียบๆ ถ้าไม่มี Animator/parameter (หมากแต่ละตัวใช้ controller ต่างกัน)
+    /// </summary>
+    private static void SetAnim(ChessPiece piece, string param, bool? value = null)
+    {
+        if (piece == null) return;
+        Animator anim = piece.GetComponentInChildren<Animator>();
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+
+        foreach (AnimatorControllerParameter p in anim.parameters)
+        {
+            if (p.name != param) continue;
+            if (value.HasValue && p.type == AnimatorControllerParameterType.Bool) anim.SetBool(param, value.Value);
+            else if (!value.HasValue && p.type == AnimatorControllerParameterType.Trigger) anim.SetTrigger(param);
+            return;
+        }
+    }
+
     /// <summary>ระยะโจมตีปกติตาม Design: 1 ช่องซ้ายหรือขวา (แกน X)</summary>
     public static readonly Vector2Int[] NormalAttackOffsets = { new Vector2Int(-1, 0), new Vector2Int(1, 0) };
 
@@ -668,7 +692,8 @@ public class ChessPieceManager : MonoBehaviour
             Debug.Log($"[ChessPieceManager] {attacker.name} โจมตีปกติ {target.name} ด้วยดาเมจ {damage}");
         }
 
-        // 2. visual effect
+        // 2. visual effect + animation ของผู้โจมตี
+        SetAnim(attacker, AttackAnim(skillIndex));
         SpawnSkillEffect(attacker, target, skillIndex);
         CombatEffect.Play(this, attacker.gameObject, target.gameObject);
 
@@ -791,6 +816,7 @@ public class ChessPieceManager : MonoBehaviour
         // effect บนตัว caster
         CombatEffect.Play(this, attacker.gameObject, null);
         SpawnSkillEffect(attacker, attacker, skillIndex); // effect ที่ตัว caster
+        SetAnim(attacker, AttackAnim(skillIndex));
 
         // ตีแต่ละตัว
         var dead = new List<Vector2Int>();
