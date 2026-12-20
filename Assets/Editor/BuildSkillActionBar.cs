@@ -13,8 +13,7 @@ using UnityEngine.UI;
 ///   2. Block         (สี่เหลี่ยมสีฟ้า +10% mana)
 ///   3. Weapon Skill 1 (weaponskillicon + เลข 1)
 ///   4. Weapon Skill 2 (weaponskillicon + เลข 2)
-///   5. Player Skill   (skilandultimate + หลอดชาร์จเทา)
-///   6. Ultimate       (ซ่อนจนกว่าจะพร้อมใช้ + aura)
+///   5. Ultimate       (ซ่อนจนกว่าจะพร้อมใช้ + aura)
 ///
 /// เรียกผ่านเมนู: Tools/Build Skill Action Bar
 /// </summary>
@@ -91,20 +90,7 @@ public static class BuildSkillActionBar
         WeaponSkillButton weaponSkillButton = CreateWeaponSkillButton("weaponSkill", bar.transform, weaponSprite, 1);
         WeaponSkillButton weaponSkill2Button = CreateWeaponSkillButton("weaponSkill2", bar.transform, weaponSprite, 2);
 
-        // 3.4 Player Skill (มีหลอดชาร์จ Ultimate)
-        GameObject playerSkillObj = CreateButton("playerSkill", bar.transform, FrameColor, 140);
-        Image playerSkillIcon = CreateIcon(playerSkillObj, skillUltimateSprite, 112);
-        CreateChargeBar(playerSkillObj, "ChargeBG", new Color(0.1f, 0.1f, 0.12f, 0.85f), false);
-        Image chargeFill = CreateChargeBar(playerSkillObj, "ChargeFill", new Color(0.62f, 0.62f, 0.62f, 1f), true);
-        SkillButtonUI playerSkillUI = playerSkillObj.AddComponent<SkillButtonUI>();
-        ConfigureSkillButton(playerSkillUI, false, false);
-        PlayerSkillButton playerSkillButton = playerSkillObj.AddComponent<PlayerSkillButton>();
-        playerSkillButton.skillButton = playerSkillUI;
-        playerSkillButton.iconImage = playerSkillIcon;
-        playerSkillButton.chargeFill = chargeFill;
-        playerSkillButton.disabledColor = DisabledColor;
-
-        // 3.5 Ultimate (ซ่อนจนกว่าจะพร้อมใช้)
+        // 3.4 Ultimate (ซ่อนจนกว่าจะพร้อมใช้)
         GameObject ultimateObj = CreateButton("ultimate", bar.transform, FrameColor, 140);
         Image ultimateIcon = CreateIcon(ultimateObj, skillUltimateSprite, 112);
         UIGlowOutline glow = ultimateIcon.gameObject.AddComponent<UIGlowOutline>();
@@ -117,7 +103,7 @@ public static class BuildSkillActionBar
         ultimateButton.glow = glow;
         ultimateObj.SetActive(false);
 
-        // 3.6 Action dots เหนือบาร์ (ไม่เข้า layout ของปุ่ม)
+        // 3.5 Action dots เหนือบาร์ (ไม่เข้า layout ของปุ่ม)
         Image[] dots = CreateActionDots(bar.transform, dotSprite, 2);
         ActionPoint actionPoint = FindSceneComponent<ActionPoint>();
         if (actionPoint != null)
@@ -132,7 +118,6 @@ public static class BuildSkillActionBar
         manager.weaponSkill2Button = weaponSkill2Button;
         manager.manaRefillButton = manaRefillButton;
         manager.normalAttackButton = normalAttackUI;
-        manager.playerSkillButton = playerSkillButton;
         manager.ultimateButton = ultimateButton;
         manager.autoOpenOnSelection = true;
 
@@ -228,34 +213,6 @@ public static class BuildSkillActionBar
         image.sprite = sprite;
         image.preserveAspect = true;
         image.raycastTarget = false;
-
-        return image;
-    }
-
-    private static Image CreateChargeBar(GameObject parent, string name, Color color, bool filled)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        go.layer = 5;
-        go.transform.SetParent(parent.transform, false);
-
-        RectTransform rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0f);
-        rt.anchorMax = new Vector2(0.5f, 0f);
-        rt.pivot = new Vector2(0.5f, 0f);
-        rt.anchoredPosition = new Vector2(0f, 8f);
-        rt.sizeDelta = new Vector2(118f, 14f);
-
-        Image image = go.GetComponent<Image>();
-        image.color = color;
-        image.raycastTarget = false;
-
-        if (filled)
-        {
-            image.type = Image.Type.Filled;
-            image.fillMethod = Image.FillMethod.Horizontal;
-            image.fillOrigin = (int)Image.OriginHorizontal.Left;
-            image.fillAmount = 0f;
-        }
 
         return image;
     }

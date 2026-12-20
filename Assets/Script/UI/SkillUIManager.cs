@@ -5,11 +5,10 @@ using UnityEngine.EventSystems;
 /// <summary>
 /// จัดการบาร์สกิล/แอ็กชันของหมากฝ่ายผู้เล่น (แสดงเมื่อเลือกหมาก)
 ///
-/// ลำดับปุ่ม: Normal Attack → บล็อก → Skill อาวุธ 1 → Skill อาวุธ 2 → Skill ตัวละคร → Ultimate
+/// ลำดับปุ่ม: Normal Attack → บล็อก → Skill อาวุธ 1 → Skill อาวุธ 2 → Ultimate
 ///
 /// - บล็อก (ManaRefillButton): ใช้ action แล้วได้ mana +10%
 /// - Skill อาวุธ : Skill 1 / Skill 2 ของอาวุธที่สวมใส่
-/// - Skill ตัวละคร: สกิลประจำตัว + หลอดชาร์จ Ultimate
 /// - Ultimate     : โผล่เฉพาะตอนพร้อมใช้ (UltimateButton.IsReady)
 /// </summary>
 public class SkillUIManager : MonoBehaviour
@@ -31,9 +30,6 @@ public class SkillUIManager : MonoBehaviour
 
     [Tooltip("ปุ่มโจมตีปกติ")]
     public SkillButtonUI normalAttackButton;
-
-    [Tooltip("ปุ่มสกิลตัวละคร")]
-    public PlayerSkillButton playerSkillButton;
 
     [Tooltip("ปุ่ม Ultimate (ซ่อนจนกว่าจะพร้อมใช้)")]
     public UltimateButton ultimateButton;
@@ -131,9 +127,6 @@ public class SkillUIManager : MonoBehaviour
         if (weaponSkill2Button != null)
             weaponSkill2Button.SetHolder(holder);
 
-        if (playerSkillButton != null)
-            playerSkillButton.SetPiece(piece, holder);
-
         if (ultimateButton != null)
             ultimateButton.SetHolder(holder);
 
@@ -154,9 +147,6 @@ public class SkillUIManager : MonoBehaviour
 
         _currentPiece = null;
         _currentHolder = null;
-
-        if (playerSkillButton != null)
-            playerSkillButton.SetPiece(null, null);
 
         if (ultimateButton != null)
             ultimateButton.gameObject.SetActive(false);
@@ -231,8 +221,7 @@ public class SkillUIManager : MonoBehaviour
         if (manaRefillButton != null) manaRefillButton.SetInteractable(interactable);
         if (normalAttackButton != null) normalAttackButton.SetInteractable(interactable);
 
-        // สกิลตัวละครล็อกเมื่อหมด action point / Ultimate โผล่เฉพาะตอนพร้อมใช้
-        if (playerSkillButton != null) playerSkillButton.SetInteractable(hasAP);
+        // Ultimate โผล่เฉพาะตอนพร้อมใช้
         if (ultimateButton != null)
             ultimateButton.gameObject.SetActive(UltimateButton.IsReady(_currentPiece, _currentHolder));
     }
