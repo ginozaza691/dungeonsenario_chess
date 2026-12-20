@@ -54,10 +54,12 @@ public class SkillUltimateButton : MonoBehaviour, IPointerClickHandler
     private bool _interactable = true;
     private float _lastFill = -1f;
     private bool _lastFull;
+    private Sprite _defaultIcon;
 
     private void Awake()
     {
         if (skillButton == null) skillButton = GetComponent<SkillButtonUI>();
+        if (iconImage != null) _defaultIcon = iconImage.sprite;
         SetFullVisual(false, 0f);
     }
 
@@ -68,9 +70,10 @@ public class SkillUltimateButton : MonoBehaviour, IPointerClickHandler
         _holder = holder;
         _charge = piece != null ? piece.GetComponent<UltimateCharge>() : null;
 
+        // สกิลไม่มี icon / ไม่มีสกิล → กลับไปใช้ icon เริ่มต้น (กัน icon ของตัวก่อนค้าง)
         SkillDatabaseSO skill = ResolveSkill();
-        if (useCharacterSkillIcon && iconImage != null && skill != null && skill.skillIcon != null)
-            iconImage.sprite = skill.skillIcon;
+        if (useCharacterSkillIcon && iconImage != null)
+            iconImage.sprite = skill != null && skill.skillIcon != null ? skill.skillIcon : _defaultIcon;
 
         Refresh();
     }

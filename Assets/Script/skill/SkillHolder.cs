@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public class SkillHolder : MonoBehaviour
 {
-    [Tooltip("อาวุธที่สวมใส่ (ว่าง = ไม่มีสกิล)")]
+    [Tooltip("อาวุธที่สวมใส่")]
     public WeaponSO weapon;
 
     public SkillDatabaseSO normalAttack;

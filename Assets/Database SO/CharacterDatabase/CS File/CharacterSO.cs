@@ -18,6 +18,6 @@ public class CharacterSO : ScriptableObject
     public float walkSpeed;
     public int turnPointPlayer;
 
-    [Tooltip("ประเภทอาวุธที่ถนัด (none = สวมไม่ได้)")]
+    [Tooltip("ประเภทอาวุธที่ถนัด")]
     public Itemtype weaponType = Itemtype.none;
 }
