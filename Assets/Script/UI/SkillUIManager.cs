@@ -5,10 +5,10 @@ using UnityEngine.EventSystems;
 /// <summary>
 /// จัดการบาร์สกิล/แอ็กชันของหมากฝ่ายผู้เล่น (แสดงเมื่อเลือกหมาก)
 ///
-/// ลำดับปุ่ม: Normal Attack → บล็อก → Skill อาวุธ → Skill ตัวละคร → Ultimate
+/// ลำดับปุ่ม: Normal Attack → บล็อก → Skill อาวุธ 1 → Skill อาวุธ 2 → Skill ตัวละคร → Ultimate
 ///
 /// - บล็อก (ManaRefillButton): ใช้ action แล้วได้ mana +10%
-/// - Skill อาวุธ : Skill 1 ของอาวุธที่สวมใส่
+/// - Skill อาวุธ : Skill 1 / Skill 2 ของอาวุธที่สวมใส่
 /// - Skill ตัวละคร: สกิลประจำตัว + หลอดชาร์จ Ultimate
 /// - Ultimate     : โผล่เฉพาะตอนพร้อมใช้ (UltimateButton.IsReady)
 /// </summary>
@@ -22,6 +22,9 @@ public class SkillUIManager : MonoBehaviour
 
     [Tooltip("ปุ่มสกิลอาวุธ (ซ้ายสุด)")]
     public WeaponSkillButton weaponSkillButton;
+
+    [Tooltip("ปุ่มสกิลอาวุธช่องที่ 2")]
+    public WeaponSkillButton weaponSkill2Button;
 
     [Tooltip("ปุ่มเติม mana 10%")]
     public ManaRefillButton manaRefillButton;
@@ -125,6 +128,9 @@ public class SkillUIManager : MonoBehaviour
         if (weaponSkillButton != null)
             weaponSkillButton.SetHolder(holder);
 
+        if (weaponSkill2Button != null)
+            weaponSkill2Button.SetHolder(holder);
+
         if (playerSkillButton != null)
             playerSkillButton.SetPiece(piece, holder);
 
@@ -221,6 +227,7 @@ public class SkillUIManager : MonoBehaviour
         bool interactable = hasAP && !ActionUsedThisTurn;
 
         if (weaponSkillButton != null) weaponSkillButton.SetInteractable(interactable);
+        if (weaponSkill2Button != null) weaponSkill2Button.SetInteractable(interactable);
         if (manaRefillButton != null) manaRefillButton.SetInteractable(interactable);
         if (normalAttackButton != null) normalAttackButton.SetInteractable(interactable);
 

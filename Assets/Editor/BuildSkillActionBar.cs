@@ -11,9 +11,10 @@ using UnityEngine.UI;
 /// ปุ่มเรียงซ้าย→ขวา (บาร์ยึดกับขอบล่างจอ + action dot อยู่เหนือบาร์):
 ///   1. Normal Attack (normalattack)
 ///   2. Block         (สี่เหลี่ยมสีฟ้า +10% mana)
-///   3. Weapon Skill  (weaponskillicon)
-///   4. Player Skill  (skilandultimate + หลอดชาร์จเทา)
-///   5. Ultimate      (ซ่อนจนกว่าจะพร้อมใช้ + aura)
+///   3. Weapon Skill 1 (weaponskillicon + เลข 1)
+///   4. Weapon Skill 2 (weaponskillicon + เลข 2)
+///   5. Player Skill   (skilandultimate + หลอดชาร์จเทา)
+///   6. Ultimate       (ซ่อนจนกว่าจะพร้อมใช้ + aura)
 ///
 /// เรียกผ่านเมนู: Tools/Build Skill Action Bar
 /// </summary>
@@ -86,17 +87,9 @@ public static class BuildSkillActionBar
         manaRefillButton.disabledColor = DisabledColor;
         manaRefillButton.refillPercent = 10f;
 
-        // 3.3 Weapon Skill
-        GameObject weaponButton = CreateButton("weaponSkill", bar.transform, FrameColor, 140);
-        Image weaponIcon = CreateIcon(weaponButton, weaponSprite, 112);
-        SkillButtonUI weaponSkillUI = weaponButton.AddComponent<SkillButtonUI>();
-        ConfigureSkillButton(weaponSkillUI, false, false);
-        WeaponSkillButton weaponSkillButton = weaponButton.AddComponent<WeaponSkillButton>();
-        weaponSkillButton.skillButton = weaponSkillUI;
-        weaponSkillButton.iconImage = weaponIcon;
-        weaponSkillButton.icon = weaponSprite;
-        weaponSkillButton.normalColor = Color.white;
-        weaponSkillButton.disabledColor = DisabledColor;
+        // 3.3 Weapon Skill 1, 2
+        WeaponSkillButton weaponSkillButton = CreateWeaponSkillButton("weaponSkill", bar.transform, weaponSprite, 1);
+        WeaponSkillButton weaponSkill2Button = CreateWeaponSkillButton("weaponSkill2", bar.transform, weaponSprite, 2);
 
         // 3.4 Player Skill (มีหลอดชาร์จ Ultimate)
         GameObject playerSkillObj = CreateButton("playerSkill", bar.transform, FrameColor, 140);
@@ -136,6 +129,7 @@ public static class BuildSkillActionBar
         // 4. ผูกกับ SkillUIManager
         manager.skillBarRoot = bar;
         manager.weaponSkillButton = weaponSkillButton;
+        manager.weaponSkill2Button = weaponSkill2Button;
         manager.manaRefillButton = manaRefillButton;
         manager.normalAttackButton = normalAttackUI;
         manager.playerSkillButton = playerSkillButton;
@@ -266,7 +260,7 @@ public static class BuildSkillActionBar
         return image;
     }
 
-    private static void CreateText(GameObject parent, string text, float fontSize)
+    private static Text CreateText(GameObject parent, string text, float fontSize)
     {
         GameObject go = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
         go.layer = 5;
@@ -285,6 +279,33 @@ public static class BuildSkillActionBar
         label.alignment = TextAnchor.MiddleCenter;
         label.color = Color.white;
         label.raycastTarget = false;
+        return label;
+    }
+
+    private static WeaponSkillButton CreateWeaponSkillButton(string name, Transform bar, Sprite sprite, int slot)
+    {
+        GameObject go = CreateButton(name, bar, FrameColor, 140);
+        Image icon = CreateIcon(go, sprite, 112);
+
+        // เลขช่องที่มุมขวาล่าง (สกิลอาวุธยังไม่มีไอคอนแยก)
+        Text label = CreateText(go, slot.ToString(), 28);
+        RectTransform lrt = label.rectTransform;
+        lrt.anchorMin = lrt.anchorMax = new Vector2(1f, 0f);
+        lrt.pivot = new Vector2(1f, 0f);
+        lrt.anchoredPosition = new Vector2(-6f, 2f);
+        lrt.sizeDelta = new Vector2(30f, 34f);
+        label.alignment = TextAnchor.LowerRight;
+
+        SkillButtonUI ui = go.AddComponent<SkillButtonUI>();
+        ConfigureSkillButton(ui, false, false);
+        WeaponSkillButton button = go.AddComponent<WeaponSkillButton>();
+        button.weaponSkillSlot = slot;
+        button.skillButton = ui;
+        button.iconImage = icon;
+        button.icon = sprite;
+        button.normalColor = Color.white;
+        button.disabledColor = DisabledColor;
+        return button;
     }
 
     private static Image[] CreateActionDots(Transform bar, Sprite sprite, int count)

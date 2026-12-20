@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// ปุ่ม Skill 1 ของอาวุธที่สวมใส่ (SkillHolder.Skill1)
+/// ปุ่ม Skill 1 หรือ 2 ของอาวุธที่สวมใส่ (SkillHolder.Skill1 / Skill2 ตาม weaponSkillSlot)
 /// ไม่มีอาวุธ = ไม่มีสกิล ปุ่มเป็นสีเทาและกดไม่ได้
 /// </summary>
 public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
@@ -14,6 +14,9 @@ public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
 
     [Tooltip("ไอคอนของสกิลอาวุธ")]
     public Sprite icon;
+
+    [Tooltip("ช่องสกิลอาวุธที่ปุ่มนี้ใช้")]
+    [Range(1, 2)] public int weaponSkillSlot = 1;
 
     [Header("References")]
     [Tooltip("Image ของไอคอน")]
@@ -42,11 +45,11 @@ public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
         ApplyIcon();
     }
 
-    /// <summary>ผูกกับ SkillHolder ของหมาก → ใช้ Skill 1 ของอาวุธ</summary>
+    /// <summary>ผูกกับ SkillHolder ของหมาก → ใช้ Skill ของอาวุธตาม weaponSkillSlot</summary>
     public void SetHolder(SkillHolder holder)
     {
         _holder = holder;
-        SkillDatabaseSO skill = _holder != null ? _holder.Skill1 : null;
+        SkillDatabaseSO skill = _holder == null ? null : weaponSkillSlot == 2 ? _holder.Skill2 : _holder.Skill1;
         weaponSkill = skill;
         icon = skill != null && skill.skillIcon != null ? skill.skillIcon : _defaultIcon;
         ApplyIcon();

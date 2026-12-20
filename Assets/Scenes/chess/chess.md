@@ -20,14 +20,13 @@ Work log: [`chess_history.md`](chess_history.md).
 
 ## Weapons (issue #12)
 - `SkillHolder.weapon` (`WeaponSO`) provides Skill 1 / Skill 2 (`WeaponSO.skill1/skill2`, read via `SkillHolder.Skill1/Skill2`); no weapon = no weapon skill. Normal attack, the player skill (`SkillHolder.PlayerSkill` = `playerSkill`, falls back to the `normalAttack` SO) and the Ultimate stay on the character.
-- The bar only exposes weapon Skill 1; weapon Skill 2 (e.g. Tornado) has no button yet.
 - `SkillHolder.Equip/Unequip/CanEquip`: a character only equips its own weapon type (`CharacterSO.weaponType` vs `WeaponSO.itemType`): King = `sword`, Bishop = `magic`, others `none`.
 - The King prefab starts with `Sword` (Skill 1 `SwordSkill1_KnockbackStrike`, Skill 2 `SwordSkill2_Tornado` in `Assets/Database SO/SkillStatSO/Skill`).
 - Skill data knobs on `SkillDatabaseSO`: `knockbackDistance` (default 1), `damageOnCollision` (second hit when the push is blocked), `pullAllEnemies` (AOE pre-step: every enemy moves 1 cell toward the caster on X, never into blocked/unwalkable cells).
 - AOE skills cast by clicking any highlighted cell (no enemy needed).
 
 ## UI behaviour
-- Buttons left to right: Normal Attack (`SkillButtonUI` with `useAttackStyle`), Block (`ManaRefillButton`, +10% mana), Weapon Skill (`WeaponSkillButton`, weapon Skill 1, grey without a weapon), Player Skill (`PlayerSkillButton`, gray ultimate-charge bar), Ultimate (`UltimateButton`, pulsing aura) - shown only when `UltimateButton.IsReady` (ultimate set + charge 100% + mana >= ultimate cost + action point left), toggled in `SkillUIManager.RefreshActionLock`.
+- Buttons left to right: Normal Attack (`SkillButtonUI` with `useAttackStyle`), Block (`ManaRefillButton`, +10% mana), Weapon Skill 1 / Weapon Skill 2 (`WeaponSkillButton` x2, `weaponSkillSlot` 1/2, slot number in the corner, grey without a weapon), Player Skill (`PlayerSkillButton`, gray ultimate-charge bar), Ultimate (`UltimateButton`, pulsing aura) - shown only when `UltimateButton.IsReady` (ultimate set + charge 100% + mana >= ultimate cost + action point left), toggled in `SkillUIManager.RefreshActionLock`.
 - Hit feedback (`CombatEffect.HitEffect`): red tint + blinking for ~0.3s starting with the knockback slide; the shake moves only the child sprite, never the piece root.
 - `SkillButtonUI` owns selection/highlight; it exposes `handlePointerClick` so wrapper buttons can own the click, and falls back to `AttackManager.attackStyle` range when a skill has no `attackRange`.
 - Player turn ends only via the `EndT` button (`ChessTurnManager.EndPlayerTurn`); the enemy turn still auto-ends when every enemy piece moved.
