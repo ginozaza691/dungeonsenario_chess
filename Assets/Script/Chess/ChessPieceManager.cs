@@ -591,18 +591,18 @@ public class ChessPieceManager : MonoBehaviour
         // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill2, 2=Ultimate)
         int skillIndex = ResolveSkillIndex(attacker);
 
-        // AOE Ultimate: ตี enemy ทั้งหมดในระยะ + instant kill + debuff
-        if (currentSelectedSkill != null && currentSelectedSkill.isAOE)
-        {
-            ExecuteAOEUltimate(attacker, skillIndex);
-            return;
-        }
-
-        // เช็ค mana ก่อนใช้สกิล (ถ้า mana ไม่พอและเปิด prevent ไว้ → ยกเลิก)
+        // เช็ค mana ก่อนใช้สกิล (รวม AOE Ultimate) — mana ไม่พอและเปิด prevent ไว้ → ยกเลิก
         PlayerMana attackerMana = attacker.GetComponent<PlayerMana>();
         if (attackerMana != null && !attackerMana.CanUseSkill(skillIndex))
         {
             Debug.Log($"[ChessPieceManager] {attacker.name} mana ไม่พอสำหรับสกิล index {skillIndex} — ยกเลิก");
+            return;
+        }
+
+        // AOE Ultimate: ตี enemy ทั้งหมดในระยะ + instant kill + debuff
+        if (currentSelectedSkill != null && currentSelectedSkill.isAOE)
+        {
+            ExecuteAOEUltimate(attacker, skillIndex);
             return;
         }
 
@@ -699,8 +699,8 @@ public class ChessPieceManager : MonoBehaviour
         PieceStateManager.Instance.SetIDLE();
         if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
 
-        // โจมตีปกติ (index 0) = ใช้ action → ล็อกปุ่ม action ของหมากตัวนี้จนถึงเทิร์นผู้เล่นถัดไป
-        if (skillIndex == 0 && SkillUIManager.Instance != null)
+        // ใช้ action (ปกติ/สกิล/อัลติ) → ลด action dot 1 จุดของหมากตัวนี้ + ล็อกเมื่อหมดจุด
+        if (SkillUIManager.Instance != null)
             SkillUIManager.Instance.NotifyActionUsed(attacker);
 
         if (ChessTurnManager.Instance != null)
@@ -721,7 +721,7 @@ public class ChessPieceManager : MonoBehaviour
         float damage = (baseDmg * skill.skillDamageMultiplier) + skill.skillDamageBonus;
 
         // หา enemy ทั้งหมดในระยะ attackRange
-        var targets = new System.Collections.Generic.List<ChessPiece>();
+        var targets = new List<ChessPiece>();
         Vector2Int[] range = skill.attackRange;
         if (range == null || range.Length == 0)
         {
@@ -746,7 +746,7 @@ public class ChessPieceManager : MonoBehaviour
         SpawnSkillEffect(attacker, attacker, skillIndex); // effect ที่ตัว caster
 
         // ตีแต่ละตัว
-        var dead = new System.Collections.Generic.List<Vector2Int>();
+        var dead = new List<Vector2Int>();
         foreach (var t in targets)
         {
             CombatEffect.PlayHit(this, t.gameObject);
@@ -756,9 +756,11 @@ public class ChessPieceManager : MonoBehaviour
             bool isDead = false;
             if (mhb != null)
             {
-                // instant kill check
+                // instant kill check — ไม่ใช้กับศัตรู immune / บอส (โดนดาเมจปกติแทน)
                 float hpPercent = mhb.maxHealth > 0 ? mhb.healthAmount / mhb.maxHealth : 1f;
-                if (skill.instantKillThreshold > 0 && hpPercent <= skill.instantKillThreshold)
+                MonsterStatus status = t.GetComponent<MonsterStatus>();
+                bool canInstantKill = status == null || (!status.immune && !status.isBoss);
+                if (canInstantKill && skill.instantKillThreshold > 0 && hpPercent <= skill.instantKillThreshold)
                 {
                     mhb.healthAmount = 0;
                     isDead = true;
@@ -812,6 +814,8 @@ public class ChessPieceManager : MonoBehaviour
         currentSelectedSkill = null;
         PieceStateManager.Instance.SetIDLE();
         if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+        // ใช้ action (อัลติ AOE) → ลด action dot 1 จุดของหมากตัวนี้
+        if (SkillUIManager.Instance != null) SkillUIManager.Instance.NotifyActionUsed(attacker);
         if (ChessTurnManager.Instance != null)
             ChessTurnManager.Instance.OnPieceMoved(attacker);
     }
