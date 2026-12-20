@@ -30,9 +30,9 @@ public class SkillDatabaseSO : ScriptableObject
    [Header("AOE Ultimate")]
    [Tooltip("สกิลนี้ตี enemy ทั้งหมดในระยะ attackRange")]
    public bool isAOE = false;
-   [Tooltip("Enemy ที่ HP% ต่ำกว่านี้จะตายทันที (0 = ปิด, 0.3 = 30%)")]
+   [Tooltip("HP สัดส่วนที่ต่ำกว่านี้ตายทันที 0 = ปิด")]
    [Range(0f, 1f)] public float instantKillThreshold = 0f;
-   [Tooltip("ลดดาเมจ enemy ที่รอดได้กี่ % (0.5 = ลด 50%)")]
+   [Tooltip("สัดส่วนดาเมจที่ลดให้ enemy ที่รอด")]
    [Range(0f, 1f)] public float debuffDamageReduction = 0f;
    [Tooltip("Debuff อยู่กี่เทิร์น")]
    public int debuffTurns = 0;

@@ -15,7 +15,7 @@ public class ActionPoint : MonoBehaviour
     public int maxPoints = 2;
 
     [Header("UI")]
-    [Tooltip("Image จุดแดงแต่ละจุด (ลาก 2 จุดมาใส่)")]
+    [Tooltip("Image จุดแดงแต่ละจุด")]
     public Image[] dots;
 
     [Header("Colors")]
