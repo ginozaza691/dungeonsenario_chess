@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// สกิลของตัวละคร: โจมตีปกติ + Ultimate เป็นของตัวละคร ส่วน Skill 1, 2 มาจากอาวุธที่สวมใส่
-/// ไม่สวมอาวุธ = ไม่มี Skill 1, 2
+/// สกิลของตัวละคร: โจมตีปกติ + สกิลตัวละคร + Ultimate เป็นของตัวละคร
+/// ส่วน Skill 1, 2 มาจากอาวุธที่สวมใส่ (ไม่สวมอาวุธ = ไม่มีสกิลอาวุธ)
 /// </summary>
 public class SkillHolder : MonoBehaviour
 {
@@ -10,7 +10,14 @@ public class SkillHolder : MonoBehaviour
     public WeaponSO weapon;
 
     public SkillDatabaseSO normalAttack;
+
+    [Tooltip("สกิลตัวละคร (ว่าง = ใช้ normalAttack)")]
+    public SkillDatabaseSO playerSkill;
+
     public SkillDatabaseSO ultimate;
+
+    // ตัวละครเดิมใช้ SO ของ normalAttack เป็นสกิลประจำตัวมาตลอด (ไม่ต้องแก้ prefab ทุกตัว)
+    public SkillDatabaseSO PlayerSkill => playerSkill != null ? playerSkill : normalAttack;
 
     public SkillDatabaseSO Skill1 => weapon != null ? weapon.skill1 : null;
     public SkillDatabaseSO Skill2 => weapon != null ? weapon.skill2 : null;

@@ -35,40 +35,31 @@ public static class CombatEffect
         sr.color = original;
     }
 
-    // ─── Target: flash แดง + shake ───
+    // ─── Target: flash แดง + กระพริบ + shake พร้อมกับการกระเด็น ───
 
     static IEnumerator HitEffect(GameObject obj)
     {
         var sr = obj.GetComponentInChildren<SpriteRenderer>();
-        Transform t = obj.transform;
-        Vector3 originalPos = t.localPosition;
+        if (sr == null) yield break;
 
-        // flash แดง
-        Color original = sr != null ? sr.color : Color.white;
-        if (sr != null) sr.color = Color.red;
+        // เขย่าเฉพาะ sprite ลูก — ห้ามแต่งตำแหน่งตัวหมาก เพราะ knockback กำลัง slide ตัวหมากอยู่
+        Transform shake = sr.transform != obj.transform ? sr.transform : null;
+        Vector3 basePos = shake != null ? shake.localPosition : Vector3.zero;
+        Color original = sr.color;
+        sr.color = Color.red;
 
-        // shake 4 ครั้ง
-        float intensity = 0.15f;
-        for (int i = 0; i < 4; i++)
+        // กระพริบตั้งแต่เฟรมแรก (~0.3s) ให้ครอบช่วงที่กระเด็น
+        for (int i = 0; i < 6; i++)
         {
-            t.localPosition = originalPos + (Vector3)Random.insideUnitCircle * intensity;
-            yield return new WaitForSeconds(0.04f);
+            if (sr == null) yield break; // ตาย/ถูกลบระหว่างเอฟเฟกต์
+            sr.enabled = i % 2 == 1;
+            if (shake != null) shake.localPosition = basePos + (Vector3)Random.insideUnitCircle * 0.1f;
+            yield return new WaitForSeconds(0.05f);
         }
-        t.localPosition = originalPos;
 
-        // คืนสีเดิม
-        if (sr != null) sr.color = original;
-
-        // กระพริบ 2 ครั้ง
-        if (sr != null)
-        {
-            for (int i = 0; i < 2; i++)
-            {
-                sr.enabled = false;
-                yield return new WaitForSeconds(0.06f);
-                sr.enabled = true;
-                yield return new WaitForSeconds(0.06f);
-            }
-        }
+        if (sr == null) yield break;
+        sr.enabled = true;
+        sr.color = original;
+        if (shake != null) shake.localPosition = basePos;
     }
 }

@@ -421,7 +421,7 @@ public class CharacterSelectUI : MonoBehaviour
         SkillDatabaseSO[] skills =
         {
             holder != null ? holder.Skill1 : null,
-            holder != null ? holder.Skill2 : null,
+            holder != null ? holder.PlayerSkill : null,
             holder != null ? holder.ultimate : null
         };
 

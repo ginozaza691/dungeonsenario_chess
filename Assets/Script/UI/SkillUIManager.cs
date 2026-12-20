@@ -5,12 +5,12 @@ using UnityEngine.EventSystems;
 /// <summary>
 /// จัดการบาร์สกิล/แอ็กชันของหมากฝ่ายผู้เล่น (แสดงเมื่อเลือกหมาก)
 ///
-/// ลำดับปุ่ม: Weapon Skill → เติม Mana 10% → Normal Attack → Skill/Ultimate
+/// ลำดับปุ่ม: Normal Attack → บล็อก → Skill อาวุธ → Skill ตัวละคร → Ultimate
 ///
-/// - Weapon Skill : เปลี่ยนไอคอน/สกิลตาม item ที่สวมใส่ (เตรียม API ไว้)
-/// - Mana Refill  : เติม mana 10% ของหลอด (1 ครั้งต่อเทิร์นต่อหมาก)
-/// - Normal Attack: ใช้ AttackStyle เดิม
-/// - Skill/Ultimate: กด Skill สะสมชาร์จ +25% จนเต็มแล้วจึงกดใช้ Ultimate ได้
+/// - บล็อก (ManaRefillButton): ใช้ action แล้วได้ mana +10%
+/// - Skill อาวุธ : Skill 1 ของอาวุธที่สวมใส่
+/// - Skill ตัวละคร: สกิลประจำตัว + หลอดชาร์จ Ultimate
+/// - Ultimate     : โผล่เฉพาะตอนพร้อมใช้ (UltimateButton.IsReady)
 /// </summary>
 public class SkillUIManager : MonoBehaviour
 {
@@ -29,8 +29,11 @@ public class SkillUIManager : MonoBehaviour
     [Tooltip("ปุ่มโจมตีปกติ")]
     public SkillButtonUI normalAttackButton;
 
-    [Tooltip("ปุ่มรวม Skill + Ultimate")]
-    public SkillUltimateButton skillUltimateButton;
+    [Tooltip("ปุ่มสกิลตัวละคร")]
+    public PlayerSkillButton playerSkillButton;
+
+    [Tooltip("ปุ่ม Ultimate (ซ่อนจนกว่าจะพร้อมใช้)")]
+    public UltimateButton ultimateButton;
 
     [Header("Skill Bar เปิด/ปิด")]
     [Tooltip("เปิดบาร์อัตโนมัติเมื่อเลือกตัวละคร และปิดเมื่อไม่ได้เลือก")]
@@ -43,6 +46,7 @@ public class SkillUIManager : MonoBehaviour
     public KeyCode toggleKey = KeyCode.Tab;
 
     private ChessPiece _currentPiece;
+    private SkillHolder _currentHolder;
 
     /// <summary>หมากที่กำลังถูกเลือกอยู่ (null = ไม่มี)</summary>
     public ChessPiece CurrentPiece => _currentPiece;
@@ -107,6 +111,7 @@ public class SkillUIManager : MonoBehaviour
         }
 
         _currentPiece = piece;
+        _currentHolder = holder;
 
         // เปิดบาร์ก่อน เพื่อให้ Awake ของปุ่มทำงานเสร็จ แล้วค่อยเซ็ตค่าตามหมาก
         if (autoOpenOnSelection) OpenSkillBar();
@@ -120,8 +125,11 @@ public class SkillUIManager : MonoBehaviour
         if (weaponSkillButton != null)
             weaponSkillButton.SetHolder(holder);
 
-        if (skillUltimateButton != null)
-            skillUltimateButton.SetPiece(piece, holder);
+        if (playerSkillButton != null)
+            playerSkillButton.SetPiece(piece, holder);
+
+        if (ultimateButton != null)
+            ultimateButton.SetHolder(holder);
 
         RefreshActionLock();
 
@@ -139,9 +147,13 @@ public class SkillUIManager : MonoBehaviour
         ResetAllSkillButtons();
 
         _currentPiece = null;
+        _currentHolder = null;
 
-        if (skillUltimateButton != null)
-            skillUltimateButton.SetPiece(null, null);
+        if (playerSkillButton != null)
+            playerSkillButton.SetPiece(null, null);
+
+        if (ultimateButton != null)
+            ultimateButton.gameObject.SetActive(false);
 
         ActionPoint.Instance?.HideDots();
 
@@ -212,7 +224,9 @@ public class SkillUIManager : MonoBehaviour
         if (manaRefillButton != null) manaRefillButton.SetInteractable(interactable);
         if (normalAttackButton != null) normalAttackButton.SetInteractable(interactable);
 
-        // Skill/Ultimate ล็อกเมื่อหมด action point
-        if (skillUltimateButton != null) skillUltimateButton.SetInteractable(hasAP);
+        // สกิลตัวละครล็อกเมื่อหมด action point / Ultimate โผล่เฉพาะตอนพร้อมใช้
+        if (playerSkillButton != null) playerSkillButton.SetInteractable(hasAP);
+        if (ultimateButton != null)
+            ultimateButton.gameObject.SetActive(UltimateButton.IsReady(_currentPiece, _currentHolder));
     }
 }

@@ -73,3 +73,4 @@ Paths for shared scripts used by more than one scene. Scene-specific paths are l
 - `SkillHolder.cs` path `G:\dungeon-scenario1\Assets\Script\skill`
 - `ChessHealthUI.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\UI`
 - `money.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\player`
+- `UIScaleEnforcer.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\UI`
