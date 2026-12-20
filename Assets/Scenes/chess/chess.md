@@ -29,6 +29,7 @@ Work log: [`chess_history.md`](chess_history.md).
 
 ## UI behaviour
 - Buttons left to right: Normal Attack (`SkillButtonUI` with `useAttackStyle`), Block (`ManaRefillButton`, +10% mana), Weapon Skill 1 / Weapon Skill 2 (`WeaponSkillButton` x2, `weaponSkillSlot` 1/2, slot number in the corner, grey without a weapon), Ultimate (`UltimateButton`, pulsing aura) - shown only when `UltimateButton.IsReady` (ultimate set + charge 100% + mana >= ultimate cost + action point left), toggled in `SkillUIManager.RefreshActionLock`.
+- Facing (`ChessPieceManager.Face`): player pieces turn toward the attack target and the move direction by flipping the Animator root (`visualroot`) `localScale.x`, like `playerMovement.Flip`; art faces right by default. Enemies keep their own `flipX` logic.
 - Piece animation (`ChessPieceManager.SetAnim`): attacker triggers `attack` (normal) / `skill` (Skill 1, 2) / `ultimate`, and the `walking` bool is on while a move slides; skipped silently when the piece has no Animator or no such parameter. King uses `Assets/Animations/playerMonvment/player.controller` (AnyState transitions; the `ultimate` one has no exit time so it plays on the hit).
 - Hit feedback (`CombatEffect.HitEffect`): red tint + blinking for ~0.3s starting with the knockback slide; the shake moves only the child sprite, never the piece root.
 - `SkillButtonUI` owns selection/highlight; it exposes `handlePointerClick` so wrapper buttons can own the click, and falls back to `AttackManager.attackStyle` range when a skill has no `attackRange`.

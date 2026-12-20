@@ -292,6 +292,7 @@ public class ChessPieceManager : MonoBehaviour
         Debug.Log($"[ChessPieceManager] ย้าย Piece ไปช่อง {targetCell}");
 
         Vector3 targetPos = CellToWorld(targetCell);
+        Face(piece, targetPos.x - piece.transform.position.x);
         StartCoroutine(SlideCoroutine(piece, targetPos));
     }
 
@@ -616,6 +617,21 @@ public class ChessPieceManager : MonoBehaviour
     private static string AttackAnim(int skillIndex) => skillIndex == 0 ? "attack" : skillIndex == 2 ? "ultimate" : "skill";
 
     /// <summary>
+    /// หันหมากฝ่ายผู้เล่นซ้าย/ขวาตาม dx (0 = ไม่เปลี่ยน) — กลับ localScale.x ของ Animator root (visualroot)
+    /// แบบเดียวกับ playerMovement.Flip, sprite เริ่มต้นหันขวา / ศัตรูใช้ flipX ของตัวเอง
+    /// </summary>
+    private static void Face(ChessPiece piece, float dx)
+    {
+        if (piece == null || !piece.isPlayerPiece || Mathf.Abs(dx) < 0.001f) return;
+        Animator anim = piece.GetComponentInChildren<Animator>();
+        if (anim == null || anim.transform == piece.transform) return;
+
+        Vector3 scale = anim.transform.localScale;
+        scale.x = Mathf.Abs(scale.x) * (dx > 0f ? 1f : -1f);
+        anim.transform.localScale = scale;
+    }
+
+    /// <summary>
     /// สั่ง Animator ของหมาก: value = null → trigger, มีค่า → bool
     /// ข้ามเงียบๆ ถ้าไม่มี Animator/parameter (หมากแต่ละตัวใช้ controller ต่างกัน)
     /// </summary>
@@ -692,7 +708,8 @@ public class ChessPieceManager : MonoBehaviour
             Debug.Log($"[ChessPieceManager] {attacker.name} โจมตีปกติ {target.name} ด้วยดาเมจ {damage}");
         }
 
-        // 2. visual effect + animation ของผู้โจมตี
+        // 2. visual effect + animation ของผู้โจมตี (หันไปทางเป้าหมายก่อน)
+        Face(attacker, target.cell.x - attacker.cell.x);
         SetAnim(attacker, AttackAnim(skillIndex));
         SpawnSkillEffect(attacker, target, skillIndex);
         CombatEffect.Play(this, attacker.gameObject, target.gameObject);
