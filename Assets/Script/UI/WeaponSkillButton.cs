@@ -55,21 +55,6 @@ public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
         ApplyIcon();
     }
 
-    /// <summary>ผูกสกิลอาวุธ (เรียกจากระบบ item ได้)</summary>
-    public void SetWeaponSkill(SkillDatabaseSO skill, Sprite iconOverride = null)
-    {
-        weaponSkill = skill;
-        if (iconOverride != null) icon = iconOverride;
-        ApplyIcon();
-    }
-
-    /// <summary>ลบสกิลอาวุธออก (ไม่มี item สวมใส่)</summary>
-    public void ClearWeaponSkill()
-    {
-        weaponSkill = null;
-        ApplyIcon();
-    }
-
     public void OnPointerClick(PointerEventData eventData)
     {
         if (!_interactable) return;

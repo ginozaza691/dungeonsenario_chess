@@ -47,15 +47,15 @@ public class PlayerManaBar : MonoBehaviour
     [Tooltip("ค่า mana สูงสุดของหมากแต่ละตัว")]
     public float maxMana = 100f;
 
-    [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Normal Attack (25 = 25%)")]
+    [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Normal Attack")]
     [Range(0f, 100f)]
     public float normalAttackCostPercent = 0f;
 
-    [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Skill 2 (25 = 25%)")]
+    [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อสกิล")]
     [Range(0f, 100f)]
     public float skill2CostPercent = 10f;
 
-    [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Ultimate (25 = 25%)")]
+    [Tooltip("เปอร์เซ็นต์ mana ที่ใช้ต่อ Ultimate")]
     [Range(0f, 100f)]
     public float ultimateCostPercent = 20f;
 
@@ -69,7 +69,7 @@ public class PlayerManaBar : MonoBehaviour
     [Tooltip("เติม mana อัตโนมัติเมื่อเริ่มเทิร์นผู้เล่น")]
     public bool regenOnPlayerTurn = true;
 
-    [Tooltip("เปอร์เซ็นต์ mana ที่เติมต่อเทิร์น (10 = 10%)")]
+    [Tooltip("เปอร์เซ็นต์ mana ที่เติมต่อเทิร์น")]
     [Range(0f, 100f)]
     public float regenPercentPerTurn = 10f;
 
