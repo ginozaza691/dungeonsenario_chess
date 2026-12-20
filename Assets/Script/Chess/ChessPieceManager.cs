@@ -599,8 +599,12 @@ public class ChessPieceManager : MonoBehaviour
         if (holder != null)
         {
             if (currentSelectedSkill == holder.ultimate) return 2;
+            if (currentSelectedSkill == holder.Skill1) return 1;
             if (currentSelectedSkill == holder.Skill2) return 3;
         }
+
+        // ไม่ตรงกับช่องใดของ holder (เช่น holder == null) — ไม่ควรเกิด นับเป็น Skill 1 (หัก mana + ชาร์จ) และเตือนไว้
+        Debug.LogWarning($"[ChessPieceManager] สกิล '{currentSelectedSkill.skillName}' ไม่ตรงกับ SkillHolder ของ {attacker.name} — นับเป็น Skill 1");
         return 1;
     }
 
@@ -619,7 +623,7 @@ public class ChessPieceManager : MonoBehaviour
             !ActionPoint.Instance.HasPoints(attacker.playerIndex))
             return;
 
-        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill2, 2=Ultimate)
+        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill 1, 2=Ultimate, 3=Skill 2)
         int skillIndex = ResolveSkillIndex(attacker);
 
         // เช็ค mana ก่อนใช้สกิล (รวมสกิล AOE) — mana ไม่พอ→ยกเลิก
@@ -763,7 +767,7 @@ public class ChessPieceManager : MonoBehaviour
         float damage = (baseDmg * skill.skillDamageMultiplier) + skill.skillDamageBonus;
 
         // หา enemy ทั้งหมดในระยะ attackRange
-        var targets = new System.Collections.Generic.List<ChessPiece>();
+        var targets = new List<ChessPiece>();
         Vector2Int[] range = skill.attackRange;
         if (range == null || range.Length == 0)
         {
@@ -788,7 +792,7 @@ public class ChessPieceManager : MonoBehaviour
         SpawnSkillEffect(attacker, attacker, skillIndex); // effect ที่ตัว caster
 
         // ตีแต่ละตัว
-        var dead = new System.Collections.Generic.List<Vector2Int>();
+        var dead = new List<Vector2Int>();
         foreach (var t in targets)
         {
             CombatEffect.PlayHit(this, t.gameObject);
@@ -798,9 +802,11 @@ public class ChessPieceManager : MonoBehaviour
             bool isDead = false;
             if (mhb != null)
             {
-                // instant kill check
+                // instant kill check — ไม่ใช้กับศัตรู immune / บอส (โดนดาเมจปกติแทน)
                 float hpPercent = mhb.maxHealth > 0 ? mhb.healthAmount / mhb.maxHealth : 1f;
-                if (skill.instantKillThreshold > 0 && hpPercent <= skill.instantKillThreshold)
+                MonsterStatus status = t.GetComponent<MonsterStatus>();
+                bool canInstantKill = status == null || (!status.immune && !status.isBoss);
+                if (canInstantKill && skill.instantKillThreshold > 0 && hpPercent <= skill.instantKillThreshold)
                 {
                     mhb.healthAmount = 0;
                     isDead = true;
