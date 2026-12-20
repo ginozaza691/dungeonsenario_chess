@@ -806,7 +806,7 @@ public class ChessPieceManager : MonoBehaviour
                 float hpPercent = mhb.maxHealth > 0 ? mhb.healthAmount / mhb.maxHealth : 1f;
                 MonsterStatus status = t.GetComponent<MonsterStatus>();
                 bool canInstantKill = status == null || (!status.immune && !status.isBoss);
-                if (canInstantKill && skill.instantKillThreshold > 0 && hpPercent <= skill.instantKillThreshold)
+                if (canInstantKill && skill.instantKillThreshold > 0 && hpPercent < skill.instantKillThreshold)
                 {
                     mhb.healthAmount = 0;
                     isDead = true;
@@ -840,6 +840,13 @@ public class ChessPieceManager : MonoBehaviour
                         ms.ApplyDebuff(skill.debuffDamageReduction, skill.debuffTurns);
                         Debug.Log($"[AOE Ultimate] {t.name} debuffed! -{skill.debuffDamageReduction:P0} dmg for {skill.debuffTurns} turns");
                     }
+                }
+
+                // ชะงัก: ตัวที่รอดเสียเทิร์นถัดไป
+                if (skill.stunTurns > 0)
+                {
+                    t.stunTurns = Mathf.Max(t.stunTurns, skill.stunTurns);
+                    Debug.Log($"[AOE Ultimate] {t.name} stunned for {skill.stunTurns} turn(s)");
                 }
             }
         }

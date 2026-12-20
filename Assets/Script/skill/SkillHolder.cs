@@ -12,7 +12,8 @@ public class SkillHolder : MonoBehaviour
     public SkillDatabaseSO normalAttack;
     public SkillDatabaseSO ultimate;
 
-    public SkillDatabaseSO Skill1 => weapon != null ? weapon.skill1 : null;
+    // shortcut: ไม่มีอาวุธใช้ SO ของ normalAttack เป็น Skill 1 ไปก่อน, เอาออกเมื่อทุกตัวมีอาวุธของตัวเอง
+    public SkillDatabaseSO Skill1 => weapon != null ? weapon.skill1 : normalAttack;
     public SkillDatabaseSO Skill2 => weapon != null ? weapon.skill2 : null;
 
     /// <summary>ตัวละครนี้ถนัดอาวุธประเภทนี้หรือไม่ (CharacterSO.weaponType)</summary>

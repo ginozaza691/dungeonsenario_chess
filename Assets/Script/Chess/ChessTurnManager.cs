@@ -94,8 +94,13 @@ public class ChessTurnManager : MonoBehaviour
         {
             if (p.isPlayerPiece == isPlayerTurn)
             {
-                p.hasMovedThisTurn = false;
+                // ติดชะงัก = เสียเทิร์นนี้ (นับว่าเดินแล้ว ลูปศัตรูจะข้าม)
+                p.hasMovedThisTurn = p.isStunned;
                 p.hasUsedActionThisTurn = false;
+            }
+            else if (p.stunTurns > 0)
+            {
+                p.stunTurns--; // จบเทิร์นของฝ่ายนี้แล้ว → นับชะงักลดลง
             }
             // tick debuff ทุกเทิร์น monster
             if (!p.isPlayerPiece && isPlayerTurn)

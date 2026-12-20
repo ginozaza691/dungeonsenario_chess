@@ -19,10 +19,11 @@ Work log: [`chess_history.md`](chess_history.md).
 - `PlayerMana` + `UltimateCharge` + `playerIndex` (0-3) are added automatically in `ChessPieceManager.PlacePiece`.
 
 ## Weapons (issue #12)
-- `SkillHolder.weapon` (`WeaponSO`) provides Skill 1 / Skill 2 (`WeaponSO.skill1/skill2`, read via `SkillHolder.Skill1/Skill2`); no weapon = no weapon skill. Normal attack and the Ultimate stay on the character; there is no separate character skill (characters without a weapon have no skills).
+- `SkillHolder.weapon` (`WeaponSO`) provides Skill 1 / Skill 2 (`WeaponSO.skill1/skill2`, read via `SkillHolder.Skill1/Skill2`); temporary: without a weapon, Skill 1 falls back to the character's `normalAttack` SO (Skill 2 stays empty). Normal attack and the Ultimate stay on the character.
 - `SkillHolder.Equip/Unequip/CanEquip`: a character only equips its own weapon type (`CharacterSO.weaponType` vs `WeaponSO.itemType`): King = `sword`, Bishop = `magic`, others `none`.
-- Design: the Ultimate charges (+25) from both weapon skills (Skill 1 and Skill 2) only. A character without a weapon cannot charge it until it equips one (currently everyone except the King).
+- Design: the Ultimate charges (+25) from both weapon skills (Skill 1 and Skill 2) only. Characters without a weapon charge it through the temporary Skill 1 fallback.
 - The King prefab starts with `Sword` (Skill 1 `SwordSkill1_KnockbackStrike`, Skill 2 `SwordSkill2_Tornado` in `Assets/Database SO/SkillStatSO/Skill`).
+- King Ultimate (`kingUltimate.asset`, issue #18): AOE on the 8 cells around the King, damage x2 + 50, instant kill below 25% HP (not immune/boss), survivors get 50% damage debuff for 2 turns and are stunned 1 turn (`SkillDatabaseSO.stunTurns` -> `ChessPiece.stunTurns`: a stunned piece loses its next turn via `hasMovedThisTurn`, the counter drops when its team's turn ends). Not done yet: defense debuff, level-based instant kill, VFX/SFX.
 - Skill data knobs on `SkillDatabaseSO`: `knockbackDistance` (default 1), `damageOnCollision` (second hit when the push is blocked), `pullAllEnemies` (AOE pre-step: every enemy moves 1 cell toward the caster on X, never into blocked/unwalkable cells).
 - AOE skills cast by clicking any highlighted cell (no enemy needed).
 

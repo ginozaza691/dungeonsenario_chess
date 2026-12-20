@@ -43,7 +43,8 @@ public class ChessPiece : MonoBehaviour
     [HideInInspector] public bool hasUsedActionThisTurn = false;
 
     // ถูกสตัน = เลือกหมากตัวนี้ไม่ได้ (เตรียมไว้สำหรับระบบสถานะในอนาคต)
-    [HideInInspector] public bool isStunned = false;
+    [HideInInspector] public int stunTurns = 0;
+    public bool isStunned => stunTurns > 0;
 
     [Tooltip("ลำดับของผู้เล่น (0-3) สำหรับผูกกับ Stamina Point — กำหนดอัตโนมัติตอนวางหมาก")]
     [HideInInspector] public int playerIndex = -1;

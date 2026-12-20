@@ -44,6 +44,8 @@ public class SkillDatabaseSO : ScriptableObject
    [Range(0f, 1f)] public float debuffDamageReduction = 0f;
    [Tooltip("Debuff อยู่กี่เทิร์น")]
    public int debuffTurns = 0;
+   [Tooltip("จำนวนเทิร์นที่ศัตรูที่รอดถูกชะงัก")]
+   [Min(0)] public int stunTurns = 0;
 
    [Header("Effect")]
    [Tooltip("เว้นว่าง = ไม่เสกเอฟเฟกต์")]
