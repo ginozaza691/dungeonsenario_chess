@@ -580,7 +580,7 @@ public class ChessPieceManager : MonoBehaviour
     // ─────────────────────────────────────────
 
     /// <summary>
-    /// หา index ของสกิลที่กำลังเลือก (0=Normal, 1=Skill2, 2=Ultimate)
+    /// หา index ของสกิลที่กำลังเลือก (0=Normal, 1=สกิลประจำตัว, 2=Ultimate, 3=สกิลอื่น/สกิลอาวุธ)
     /// ใช้เทียบ currentSelectedSkill กับ SkillHolder ของหมากที่โจมตี
     /// </summary>
     private int ResolveSkillIndex(ChessPiece attacker)
@@ -598,7 +598,8 @@ public class ChessPieceManager : MonoBehaviour
             if (currentSelectedSkill == holder.normalAttack) return 1;
         }
 
-        // สกิลอื่น (สกิลอาวุธ) = Skill 2 ตาม Design: หัก mana แต่ไม่ชาร์จ ultimate
+        // สกิลที่ไม่ตรงกับช่องใดของ holder (รวมกรณี holder == null) นับเป็นสกิลอาวุธ (Skill 2 ตาม Design):
+        // หัก mana เท่าสกิล (skill2CostPercent) แต่ไม่ชาร์จ ultimate
         return 3;
     }
 
@@ -614,7 +615,7 @@ public class ChessPieceManager : MonoBehaviour
             !ActionPoint.Instance.HasPoints(attacker.playerIndex))
             return;
 
-        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill2, 2=Ultimate)
+        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=สกิลประจำตัว, 2=Ultimate, 3=สกิลอาวุธ)
         int skillIndex = ResolveSkillIndex(attacker);
 
         // เช็ค mana ก่อนใช้สกิล (รวม AOE Ultimate) — mana ไม่พอและเปิด prevent ไว้ → ยกเลิก
