@@ -25,8 +25,11 @@ public int debuffTurnsLeft = 0;
 /// <summary>defense จริงหลังคิด debuff อ่อนแอ</summary>
 public float GetEffectiveDefense() => defenseMonster * (1f - defenseReduction);
 
-/// <summary>ดาเมจที่โดนจริง = ดาเมจ - defense (ขั้นต่ำ 1)</summary>
-public float ApplyDefense(float damage) => Mathf.Max(1f, damage - GetEffectiveDefense());
+/// <summary>ค่า K ของสูตร defense: DEF = K → โดนดาเมจครึ่งเดียว</summary>
+public const float DefenseK = 100f;
+
+/// <summary>Damage Taken = Raw Damage × (K / (K + DEF))</summary>
+public float ApplyDefense(float damage) => damage * (DefenseK / (DefenseK + Mathf.Max(0f, GetEffectiveDefense())));
 
 /// <summary>ใส่ debuff อ่อนแอ (ลด defense)</summary>
 public void ApplyDebuff(float reduction, int turns)

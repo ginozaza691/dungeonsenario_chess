@@ -33,7 +33,7 @@ Work log: [`chess_history.md`](chess_history.md).
 - `SkillButtonUI` owns selection/highlight; it exposes `handlePointerClick` so wrapper buttons can own the click, and falls back to `AttackManager.attackStyle` range when a skill has no `attackRange`.
 - Player turn ends only via the `EndT` button (`ChessTurnManager.EndPlayerTurn`); the enemy turn still auto-ends when every enemy piece moved.
 - Normal attack targets only 1 cell left/right (`ChessPieceManager.NormalAttackOffsets`); skills keep their own `attackRange`.
-- Damage to monsters = damage - defense (min 1) via `MonsterStatus.ApplyDefense`; `GetEffectiveDefense` includes the weaken debuff. Monster damage to players ignores defense (player defense is 0).
+- Damage to monsters = Raw Damage x (K / (K + DEF)), K = `MonsterStatus.DefenseK` (100), via `MonsterStatus.ApplyDefense`; `GetEffectiveDefense` includes the weaken debuff. Monster damage to players ignores defense (player defense is 0).
 - Knockback pushes the target 1 cell away and is skipped when that cell is off the board, not a walkable path (platform edge) or occupied.
 - A piece is always selectable (skills stay usable when stamina is out; the move highlight is hidden). Only `ChessPiece.isStunned` blocks selection.
 - Selecting a piece highlights its player UI (`PlayerUIHighlight` + `UIGlowOutline` for stamina dots).
