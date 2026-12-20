@@ -42,6 +42,9 @@ public class ChessPiece : MonoBehaviour
     [Tooltip("ใช้ action (โจมตีปกติ / เพิ่ม stamina) ไปแล้วในเทิร์นนี้หรือยัง — รีเซ็ตตอนเริ่มเทิร์นของผู้เล่น")]
     [HideInInspector] public bool hasUsedActionThisTurn = false;
 
+    // ถูกสตัน = เลือกหมากตัวนี้ไม่ได้ (เตรียมไว้สำหรับระบบสถานะในอนาคต)
+    [HideInInspector] public bool isStunned = false;
+
     [Tooltip("ลำดับของผู้เล่น (0-3) สำหรับผูกกับ Stamina Point — กำหนดอัตโนมัติตอนวางหมาก")]
     [HideInInspector] public int playerIndex = -1;
 
