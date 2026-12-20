@@ -21,7 +21,7 @@ Work log: [`chess_history.md`](chess_history.md).
 ## Weapons (issue #12)
 - `SkillHolder.weapon` (`WeaponSO`) provides Skill 1 / Skill 2 (`WeaponSO.skill1/skill2`, read via `SkillHolder.Skill1/Skill2`); no weapon = no weapon skill. Normal attack and the Ultimate stay on the character; there is no separate character skill (characters without a weapon have no skills).
 - `SkillHolder.Equip/Unequip/CanEquip`: a character only equips its own weapon type (`CharacterSO.weaponType` vs `WeaponSO.itemType`): King = `sword`, Bishop = `magic`, others `none`.
-- Ultimate charge only comes from Skill 1 / Skill 2, so a character without a weapon can never charge or use its Ultimate (currently everyone except the King). Pending design decision.
+- Design: the Ultimate charges (+25) from both weapon skills (Skill 1 and Skill 2) only. A character without a weapon cannot charge it until it equips one (currently everyone except the King).
 - The King prefab starts with `Sword` (Skill 1 `SwordSkill1_KnockbackStrike`, Skill 2 `SwordSkill2_Tornado` in `Assets/Database SO/SkillStatSO/Skill`).
 - Skill data knobs on `SkillDatabaseSO`: `knockbackDistance` (default 1), `damageOnCollision` (second hit when the push is blocked), `pullAllEnemies` (AOE pre-step: every enemy moves 1 cell toward the caster on X, never into blocked/unwalkable cells).
 - AOE skills cast by clicking any highlighted cell (no enemy needed).
