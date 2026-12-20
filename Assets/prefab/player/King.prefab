@@ -73,7 +73,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   normalAttack: {fileID: 11400000, guid: 68ad0ed8167aae848922e2f70e41dede, type: 2}
   skill2: {fileID: 0}
-  ultimate: {fileID: 11400000, guid: 1e22776ca9507fe4c87a84de9d14bebb, type: 2}
+  ultimate: {fileID: 11400000, guid: 77e8175c980bbc0478b0155e46684328, type: 2}
 --- !u!114 &-237867708242872071
 MonoBehaviour:
   m_ObjectHideFlags: 0
