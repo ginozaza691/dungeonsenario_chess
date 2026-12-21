@@ -174,8 +174,8 @@ public class ChessSetup : MonoBehaviour
         SetPortraitIcons(ingameUI, "Enemypotail",  enemyGroup,  false);
 
         // --- health bars: bind pieces to setHealthBar ---
-        BindHealthBars(ingameUI, "Playerhealthbar", playerGroup, true);
-        BindHealthBars(ingameUI, "Enemyhealthbar",  enemyGroup,  false);
+        BindHealthBars(ingameUI, "Playerhealthbar", "Playerpotail", playerGroup, true);
+        BindHealthBars(ingameUI, "Enemyhealthbar",  "Enemypotail",  enemyGroup,  false);
     }
 
     private void SetPortraitIcons(Transform ingameUI, string containerName, Transform group, bool isPlayer)
@@ -206,10 +206,11 @@ public class ChessSetup : MonoBehaviour
             portrait.HideSlot(i);
     }
 
-    private void BindHealthBars(Transform ingameUI, string containerName, Transform group, bool isPlayer)
+    private void BindHealthBars(Transform ingameUI, string containerName, string portraitName, Transform group, bool isPlayer)
     {
         var container = ingameUI.Find(containerName);
         if (container == null || group == null) return;
+        var portrait = ingameUI.Find(portraitName)?.GetComponent<charecterpotail>();
 
         int idx = 0;
         foreach (Transform child in group)
@@ -218,6 +219,9 @@ public class ChessSetup : MonoBehaviour
             var shb = container.GetChild(idx).GetComponent<setHealthBar>();
             if (shb != null)
             {
+                // หลอดเลือดช่อง idx คู่กับ portrait ช่อง idx (นับจากลำดับลูกใน group เหมือนกัน)
+                shb.portrait = portrait;
+                shb.slotIndex = idx;
                 if (isPlayer)
                 {
                     var hm = child.GetComponent<HealthManager>();

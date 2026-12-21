@@ -42,6 +42,10 @@ Work log: [`chess_history.md`](chess_history.md).
 - Weapon/Mana/Normal buttons lock per piece after an action (`ChessPiece.hasUsedActionThisTurn`); Skill/Ultimate stays usable (limited by mana/charge).
 - The legacy `ActionPieceMenu` / `action` / `piece` tab flow was removed.
 
+## Death UI
+- Each `setHealthBar` (`Playerhealthbar` / `Enemyhealthbar` > `Border (n)`) knows its portrait slot (`portrait` + `slotIndex`, set by `ChessSetup.BindHealthBars`; slot i = i-th child of the group, same as the icons).
+- When the bound piece is destroyed or its HP hits 0 (any death path), the bar hides with a `CanvasGroup` alpha 0 (not `SetActive`, the bars sit in a LayoutGroup and would shift rows) and calls `charecterpotail.MarkDead(i)`: grayscale icon (`Assets/Resources/UIGrayscale.shader`, loaded with `Resources.Load`) + red X built from two rotated Images.
+
 ## Skill effects
 - `SkillDatabaseSO` (`Assets/Database SO/SkillStatSO`) carries `effectPrefab` / `effectAnchor` / `effectOffset` / `effectFaceTarget` / `effectStretchToTarget` / `effectScale` / `effectLifetime`.
 - `ChessSkillEffectSpawner.Spawn(skill, casterPos, targetPos, caster, target)` spawns the VFX, raises its sorting above both pieces so it draws on top, disables legacy `skillEffect` components and destroys it after the lifetime.
@@ -53,7 +57,9 @@ Work log: [`chess_history.md`](chess_history.md).
 ## Scene-specific paths
 - `SkillButtonUI.cs`, `SkillUIManager.cs`, `PlayerManaBar.cs`, `PlayerUIHighlight.cs`, `UIGlowOutline.cs`, `EndTurnButton.cs`, `WeaponSkillButton.cs`, `ManaRefillButton.cs`, `UltimateButton.cs` - `Assets/Script/UI`
 - `ChessPieceManager.cs`, `ChessPiece.cs`, `ChessTurnManager.cs`, `PlayerMana.cs`, `UltimateCharge.cs` - `Assets/Script/Chess`
-- `StaminaPoint.cs` - `Assets/Script/player`
+- `StaminaPoint.cs`, `setHealthBar.cs` - `Assets/Script/player`
+- `charecterpotail.cs` - `Assets`
+- `UIGrayscale.shader` - `Assets/Resources`
 - `AttackManager.cs` - `Assets/Script/Character`
 - `ChessSkillEffectSpawner.cs` - `Assets/Script/skill`
 - `SkillDatabaseSO.cs` - `Assets/Database SO/SkillStatSO`

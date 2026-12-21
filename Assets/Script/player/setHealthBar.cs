@@ -14,16 +14,22 @@ public class setHealthBar : MonoBehaviour
     [Header("Settings")]
     public float lerpSpeed = 3f;
 
+    // portrait ช่องเดียวกัน (ChessSetup ใส่ให้) — ไว้แสดงสถานะตาย
+    [HideInInspector] public charecterpotail portrait;
+    [HideInInspector] public int slotIndex = -1;
+
     // auto-wired from children
     Image _fill;
     Image _sub;
     bool _ready;
+    bool _bound;
 
     /// <summary>เรียกจาก ChessSetup หลัง spawn</summary>
     public void Bind(HealthManager hm)
     {
         playerHM = hm;
         monsterHB = null;
+        _bound = hm != null;
         Wire();
     }
 
@@ -31,6 +37,7 @@ public class setHealthBar : MonoBehaviour
     {
         monsterHB = mhb;
         playerHM = null;
+        _bound = mhb != null;
         Wire();
     }
 
@@ -64,10 +71,23 @@ public class setHealthBar : MonoBehaviour
     {
         if (!_ready) return;
 
+        // ตาย = หมากที่ผูกไว้ถูกทำลาย (ทุกทางที่ตาย) หรือเลือดหมดหลังตั้งค่าแล้ว → ซ่อนหลอด + แจ้ง portrait
+        bool destroyed = _bound && playerHM == null && monsterHB == null;
         float max = playerHM != null ? playerHM.maxHealth
                   : monsterHB != null ? monsterHB.maxHealth : 0f;
         float cur = playerHM != null ? playerHM.healthAmount
                   : monsterHB != null ? monsterHB.healthAmount : 0f;
+
+        if (destroyed || (max > 0 && cur <= 0))
+        {
+            if (portrait != null) portrait.MarkDead(slotIndex);
+            // ซ่อนด้วย alpha แทน SetActive — หลอดอยู่ใน LayoutGroup ถ้าปิดจะทำให้หลอดแถวอื่นเลื่อนขึ้นมาแทน
+            if (!TryGetComponent(out CanvasGroup group)) group = gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            _ready = false;
+            return;
+        }
 
         if (max <= 0) return;
         float fill = cur / max;
