@@ -12,6 +12,50 @@ using UnityEngine;
 public static class ChessSkillEffectSpawner
 {
     /// <summary>
+    /// เสกเอฟเฟกต์ของสกิล (overload สำหรับ Tornado/Continuous Damage skills)
+    /// </summary>
+    public static GameObject Spawn(SkillDatabaseSO skill, Vector3 casterPos, Vector3 targetPos, 
+        GameObject caster, GameObject target, ChessPieceManager manager)
+    {
+        if (skill == null || skill.effectPrefab == null) return null;
+
+        // ตรวจสอบว่า prefab มี TornadoSkillEffect component หรือไม่
+        TornadoSkillEffect tornadoComponent = skill.effectPrefab.GetComponent<TornadoSkillEffect>();
+        if (tornadoComponent != null)
+        {
+            return SpawnTornadoEffect(skill, casterPos, caster, manager);
+        }
+
+        // ไม่ใช่ Tornado → เรียก Spawn ปกติ
+        return Spawn(skill, casterPos, targetPos, caster, target);
+    }
+
+    /// <summary>
+    /// เสกเอฟเฟกต์ Tornado ที่ตำแหน่ง caster
+    /// </summary>
+    private static GameObject SpawnTornadoEffect(SkillDatabaseSO skill, Vector3 casterPos, 
+        GameObject caster, ChessPieceManager manager)
+    {
+        // ใช้ effectOffset / effectScale จาก SO เหมือน effect อื่น (ภาพพายุวาดอยู่ช่วงล่างของ frame ต้องยกขึ้นให้พ้นพื้น)
+        GameObject effect = Object.Instantiate(skill.effectPrefab, casterPos + skill.effectOffset, Quaternion.identity);
+        effect.transform.localScale *= skill.effectScale;
+
+        // ส่งข้อมูลให้ TornadoSkillEffect
+        TornadoSkillEffect tornado = effect.GetComponent<TornadoSkillEffect>();
+        if (tornado != null)
+        {
+            tornado.caster = caster;
+            tornado.pieceManager = manager;
+            tornado.skillData = skill;
+        }
+
+        // ยก sorting ให้เอฟเฟกต์วาดทับตัวหมาก
+        ApplySortingOnTop(effect, caster, null);
+
+        // ไม่ใช้ effectLifetime สำหรับ Tornado (TornadoSkillEffect จัดการเอง)
+        return effect;
+    }
+    /// <summary>
     /// เสกเอฟเฟกต์ของสกิล
     /// </summary>
     /// <param name="skill">สกิลที่ใช้ (null หรือไม่ได้ตั้ง effectPrefab = ไม่เสกอะไร)</param>
@@ -53,10 +97,22 @@ public static class ChessSkillEffectSpawner
         for (int i = 0; i < legacyEffects.Length; i++)
             legacyEffects[i].enabled = false;
 
-        if (skill.effectLifetime > 0f)
+        // ไม่ destroy ถ้าเป็น TornadoSkillEffect (จัดการเองใน component)
+        TornadoSkillEffect tornado = effect.GetComponent<TornadoSkillEffect>();
+        if (tornado == null && skill.effectLifetime > 0f)
             Object.Destroy(effect, skill.effectLifetime);
 
         return effect;
+    }
+
+    /// <summary>
+    /// ตรวจสอบว่า skill ใช้ continuous damage effect หรือไม่ (เช่น Tornado)
+    /// ถ้าใช้ → ChessPieceManager ไม่ต้องคิด damage เอง ให้ effect component จัดการ
+    /// </summary>
+    public static bool IsContinuousDamageSkill(SkillDatabaseSO skill)
+    {
+        if (skill == null || skill.effectPrefab == null) return false;
+        return skill.effectPrefab.GetComponent<TornadoSkillEffect>() != null;
     }
 
     /// <summary>

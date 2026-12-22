@@ -803,101 +803,114 @@ public class ChessPieceManager : MonoBehaviour
 
         // Tornado: ดูดศัตรูเข้ามาก่อน แล้วค่อยหาเป้าในระยะ
         if (skill.pullAllEnemies) PullEnemiesToward(attacker);
-        AttackManager atk = attacker.GetComponent<AttackManager>();
-        float baseDmg = 10f;
-        if (atk != null && atk.playerStatus_Chess != null)
-            baseDmg = atk.playerStatus_Chess.BaseDamage;
-        float damage = (baseDmg * skill.skillDamageMultiplier) + skill.skillDamageBonus;
 
-        // หา enemy ทั้งหมดในระยะ attackRange
-        var targets = new List<ChessPiece>();
-        Vector2Int[] range = skill.attackRange;
-        if (range == null || range.Length == 0)
-        {
-            // fallback: ใช้ AttackStyle
-            if (atk != null) range = GetAttackStyleOffsets(atk.attackStyle);
-        }
-        if (range != null)
-        {
-            foreach (var offset in range)
-            {
-                Vector2Int cell = attacker.cell + offset;
-                ChessPiece p = GetPieceAt(cell);
-                if (p != null && p.isPlayerPiece != attacker.isPlayerPiece)
-                    targets.Add(p);
-            }
-        }
+        // ตรวจสอบว่าเป็น Continuous Damage Skill (เช่น Tornado) หรือไม่
+        bool isContinuousDamage = ChessSkillEffectSpawner.IsContinuousDamageSkill(skill);
 
-        Debug.Log($"[AOE Ultimate] {attacker.name} ใช้ '{skill.skillName}' โจมตี {targets.Count} เป้าหมายด้วยดาเมจ {damage}");
-
-        // effect บนตัว caster
+        // effect บนตัว caster (สำหรับ Tornado จะซ่อน caster และเล่น animation + ทำ damage เอง)
         CombatEffect.Play(this, attacker.gameObject, null);
-        SpawnSkillEffect(attacker, attacker, skillIndex); // effect ที่ตัว caster
+        SpawnSkillEffect(attacker, attacker, skillIndex);
         SetAnim(attacker, AttackAnim(skillIndex));
 
-        // ตีแต่ละตัว
-        var dead = new List<Vector2Int>();
-        foreach (var t in targets)
+        // ถ้าเป็น Continuous Damage Skill → ให้ effect component จัดการ damage เอง
+        if (isContinuousDamage)
         {
-            CombatEffect.PlayHit(this, t.gameObject);
+            Debug.Log($"[AOE Skill] {attacker.name} ใช้ '{skill.skillName}' (Continuous Damage) — effect จัดการ damage");
+        }
+        else
+        {
+            // ไม่ใช่ Continuous Damage → ทำ damage ทันทีแบบเดิม
+            AttackManager atk = attacker.GetComponent<AttackManager>();
+            float baseDmg = 10f;
+            if (atk != null && atk.playerStatus_Chess != null)
+                baseDmg = atk.playerStatus_Chess.BaseDamage;
+            float damage = (baseDmg * skill.skillDamageMultiplier) + skill.skillDamageBonus;
 
-            // ลดเลือด
-            MonsterHealthBar mhb = t.GetComponent<MonsterHealthBar>();
-            bool isDead = false;
-            if (mhb != null)
+            // หา enemy ทั้งหมดในระยะ attackRange
+            var targets = new List<ChessPiece>();
+            Vector2Int[] range = skill.attackRange;
+            if (range == null || range.Length == 0)
             {
-                // instant kill check — ไม่ใช้กับศัตรู immune / บอส (โดนดาเมจปกติแทน)
-                float hpPercent = mhb.maxHealth > 0 ? mhb.healthAmount / mhb.maxHealth : 1f;
-                MonsterStatus status = t.GetComponent<MonsterStatus>();
-                bool canInstantKill = status == null || (!status.immune && !status.isBoss);
-                if (canInstantKill && skill.instantKillThreshold > 0 && hpPercent < skill.instantKillThreshold)
+                // fallback: ใช้ AttackStyle
+                if (atk != null) range = GetAttackStyleOffsets(atk.attackStyle);
+            }
+            if (range != null)
+            {
+                foreach (var offset in range)
                 {
-                    mhb.healthAmount = 0;
-                    isDead = true;
-                    Debug.Log($"[AOE Ultimate] {t.name} instant kill! (HP {hpPercent:P0})");
+                    Vector2Int cell = attacker.cell + offset;
+                    ChessPiece p = GetPieceAt(cell);
+                    if (p != null && p.isPlayerPiece != attacker.isPlayerPiece)
+                        targets.Add(p);
+                }
+            }
+
+            Debug.Log($"[AOE Ultimate] {attacker.name} ใช้ '{skill.skillName}' โจมตี {targets.Count} เป้าหมายด้วยดาเมจ {damage}");
+
+            // ตีแต่ละตัว
+            var dead = new List<Vector2Int>();
+            foreach (var t in targets)
+            {
+                CombatEffect.PlayHit(this, t.gameObject);
+
+                // ลดเลือด
+                MonsterHealthBar mhb = t.GetComponent<MonsterHealthBar>();
+                bool isDead = false;
+                if (mhb != null)
+                {
+                    // instant kill check — ไม่ใช้กับศัตรู immune / บอส (โดนดาเมจปกติแทน)
+                    float hpPercent = mhb.maxHealth > 0 ? mhb.healthAmount / mhb.maxHealth : 1f;
+                    MonsterStatus status = t.GetComponent<MonsterStatus>();
+                    bool canInstantKill = status == null || (!status.immune && !status.isBoss);
+                    if (canInstantKill && skill.instantKillThreshold > 0 && hpPercent < skill.instantKillThreshold)
+                    {
+                        mhb.healthAmount = 0;
+                        isDead = true;
+                        Debug.Log($"[AOE Ultimate] {t.name} instant kill! (HP {hpPercent:P0})");
+                    }
+                    else
+                    {
+                        mhb.takingDamage(status != null ? status.ApplyDefense(damage) : damage);
+                        if (mhb.healthAmount <= 0) isDead = true;
+                    }
                 }
                 else
                 {
-                    mhb.takingDamage(status != null ? status.ApplyDefense(damage) : damage);
-                    if (mhb.healthAmount <= 0) isDead = true;
+                    // player target (shouldn't happen but safe)
+                    var hm = t.GetComponent<HealthManager>();
+                    if (hm != null) { hm.takingDamage(damage); if (hm.healthAmount <= 0) isDead = true; }
                 }
-            }
-            else
-            {
-                // player target (shouldn't happen but safe)
-                var hm = t.GetComponent<HealthManager>();
-                if (hm != null) { hm.takingDamage(damage); if (hm.healthAmount <= 0) isDead = true; }
-            }
 
-            if (isDead)
-            {
-                dead.Add(t.cell);
-            }
-            else
-            {
-                // debuff ตัวที่รอด
-                if (skill.debuffDefenseReduction > 0 && skill.debuffTurns > 0)
+                if (isDead)
                 {
-                    var ms = t.GetComponent<MonsterStatus>();
-                    if (ms != null)
+                    dead.Add(t.cell);
+                }
+                else
+                {
+                    // debuff ตัวที่รอด
+                    if (skill.debuffDefenseReduction > 0 && skill.debuffTurns > 0)
                     {
-                        ms.ApplyDebuff(skill.debuffDefenseReduction, skill.debuffTurns);
-                        Debug.Log($"[AOE Ultimate] {t.name} อ่อนแอ! -{skill.debuffDefenseReduction:P0} defense for {skill.debuffTurns} turns");
+                        var ms = t.GetComponent<MonsterStatus>();
+                        if (ms != null)
+                        {
+                            ms.ApplyDebuff(skill.debuffDefenseReduction, skill.debuffTurns);
+                            Debug.Log($"[AOE Ultimate] {t.name} อ่อนแอ! -{skill.debuffDefenseReduction:P0} defense for {skill.debuffTurns} turns");
+                        }
+                    }
+
+                    // ชะงัก: ตัวที่รอดเสียเทิร์นถัดไป
+                    if (skill.stunTurns > 0)
+                    {
+                        t.stunTurns = Mathf.Max(t.stunTurns, skill.stunTurns);
+                        Debug.Log($"[AOE Ultimate] {t.name} stunned for {skill.stunTurns} turn(s)");
                     }
                 }
-
-                // ชะงัก: ตัวที่รอดเสียเทิร์นถัดไป
-                if (skill.stunTurns > 0)
-                {
-                    t.stunTurns = Mathf.Max(t.stunTurns, skill.stunTurns);
-                    Debug.Log($"[AOE Ultimate] {t.name} stunned for {skill.stunTurns} turn(s)");
-                }
             }
-        }
 
-        // ลบตัวที่ตาย
-        foreach (var cell in dead)
-            RemovePiece(cell);
+            // ลบตัวที่ตาย
+            foreach (var cell in dead)
+                RemovePiece(cell);
+        }
 
         // หัก mana + ชาร์จ ultimate
         PlayerMana attackerMana = attacker.GetComponent<PlayerMana>();
@@ -955,7 +968,9 @@ public class ChessPieceManager : MonoBehaviour
         if (usedSkill == null || usedSkill.effectPrefab == null) return;
 
         // ใช้ CellToWorld เพื่อให้ตรงกับพิกัดกระดานจริง (ไม่ขึ้นกับ transform ของ manager)
-        ChessSkillEffectSpawner.Spawn(usedSkill, CellToWorld(attacker.cell), CellToWorld(target.cell), attacker.gameObject, target.gameObject);
+        // ส่ง this (ChessPieceManager) ไปด้วยสำหรับ Tornado/Continuous Damage skills
+        ChessSkillEffectSpawner.Spawn(usedSkill, CellToWorld(attacker.cell), CellToWorld(target.cell), 
+            attacker.gameObject, target.gameObject, this);
     }
 
     // ─────────────────────────────────────────

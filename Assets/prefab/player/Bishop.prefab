@@ -135,6 +135,7 @@ GameObject:
   - component: {fileID: 2522056787468668300}
   - component: {fileID: 893695121134878098}
   - component: {fileID: 8107020820747504135}
+  - component: {fileID: -6517491450611603806}
   m_Layer: 2
   m_Name: visualroot
   m_TagString: Untagged
@@ -239,6 +240,20 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 0
   m_SpriteSortPoint: 0
+--- !u!114 &-6517491450611603806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7857456723346307608}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c85d9f8837366a4aa0fb0efda52f2d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AnimationEventReceiver
+  chessPiece: {fileID: 0}
+  pieceManager: {fileID: 0}
 --- !u!1 &8037006320387499163
 GameObject:
   m_ObjectHideFlags: 0
@@ -299,6 +314,7 @@ MonoBehaviour:
   manager: {fileID: 0}
   hasMovedThisTurn: 0
   hasUsedActionThisTurn: 0
+  stunTurns: 0
   playerIndex: -1
 --- !u!114 &5741733595020727920
 MonoBehaviour:
@@ -312,8 +328,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 676b651dcd8bab84aa7e1d5ef97b466b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  weapon: {fileID: 0}
   normalAttack: {fileID: 11400000, guid: 069a86981666cca45826ab5677d7a1d0, type: 2}
-  skill2: {fileID: 0}
   ultimate: {fileID: 0}
 --- !u!114 &-8124789646791466703
 MonoBehaviour:
