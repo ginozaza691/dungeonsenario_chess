@@ -711,17 +711,18 @@ public class ChessPieceManager : MonoBehaviour
         // 2. visual effect + animation ของผู้โจมตี (หันไปทางเป้าหมายก่อน)
         Face(attacker, target.cell.x - attacker.cell.x);
         SetAnim(attacker, AttackAnim(skillIndex));
-        SpawnSkillEffect(attacker, target, skillIndex);
 
         // 3-4. โดน (กระเด็น + ดาเมจ) — โจมตีปกติแบบยิงจะโดนตอนกระสุนถึงเป้า ส่วน mana/action หักตอนยิง
         SkillDatabaseSO usedSkill = currentSelectedSkill;
         if (skillIndex == 0 && atk != null && atk.rangedNormalAttack)
         {
+            // กระสุนคือ effect ของการยิงแล้ว — ไม่เสก effect ของ normalAttack SO (เช่นเลเซอร์ของ Bishop) ซ้ำ
             CombatEffect.Play(this, attacker.gameObject, null);
             StartCoroutine(FireProjectile(attacker, target, atk, damage));
         }
         else
         {
+            SpawnSkillEffect(attacker, target, skillIndex);
             CombatEffect.Play(this, attacker.gameObject, target.gameObject);
             ResolveHit(attacker, target, damage, usedSkill);
         }
