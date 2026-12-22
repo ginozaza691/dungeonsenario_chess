@@ -184,11 +184,12 @@ public class SkillButtonUI : MonoBehaviour, IPointerClickHandler
 
             // Normal Attack ไม่ใช่สกิล → ดาเมจใช้จาก AttackManager ตามเดิม
             manager.currentSelectedSkill = null;
-            // Design: โจมตีปกติเลือกได้แค่ 1 ช่องซ้าย/ขวา
-            manager.ShowAttackRangeHighlight(selected.cell, ChessPieceManager.NormalAttackOffsets, attackStyleColor);
+            // Design: โจมตีปกติ 1 ช่องซ้าย/ขวา (ตัวยิงเช่น Bishop ใช้แนวตาม attackStyle)
+            Vector2Int[] normalOffsets = manager.GetNormalAttackOffsets(selected); // ซ้าย/ขวา หรือแนวยิงของตัวยิง
+            manager.ShowAttackRangeHighlight(selected.cell, normalOffsets, attackStyleColor);
 
             // ตรวจหา enemy ในระยะโจมตีและเปลี่ยนสีเป็นสีเขียว
-            atk.HighlightEnemiesInAttackRange(manager, selected.cell, selected.isPlayerPiece, ChessPieceManager.NormalAttackOffsets);
+            atk.HighlightEnemiesInAttackRange(manager, selected.cell, selected.isPlayerPiece, normalOffsets);
             
             return;
         }

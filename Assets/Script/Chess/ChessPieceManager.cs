@@ -712,12 +712,92 @@ public class ChessPieceManager : MonoBehaviour
         Face(attacker, target.cell.x - attacker.cell.x);
         SetAnim(attacker, AttackAnim(skillIndex));
         SpawnSkillEffect(attacker, target, skillIndex);
-        CombatEffect.Play(this, attacker.gameObject, target.gameObject);
 
+        // 3-4. โดน (กระเด็น + ดาเมจ) — โจมตีปกติแบบยิงจะโดนตอนกระสุนถึงเป้า ส่วน mana/action หักตอนยิง
+        SkillDatabaseSO usedSkill = currentSelectedSkill;
+        if (skillIndex == 0 && atk != null && atk.rangedNormalAttack)
+        {
+            CombatEffect.Play(this, attacker.gameObject, null);
+            StartCoroutine(FireProjectile(attacker, target, atk, damage));
+        }
+        else
+        {
+            CombatEffect.Play(this, attacker.gameObject, target.gameObject);
+            ResolveHit(attacker, target, damage, usedSkill);
+        }
+
+        // หัก mana ของสกิลที่ใช้ / โจมตีปกติได้ mana คืน
+        attackerMana?.ConsumeForSkill(skillIndex);
+        if (skillIndex == 0 && PlayerManaBar.Instance != null)
+            attackerMana?.RegenPercent(PlayerManaBar.Instance.attackManaGainPercent);
+
+        // ชาร์จ ultimate: ใช้ Skill 1/2 +25% / ใช้ Ultimate แล้วรีเซ็ต
+        UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
+        if (IsSkillIndex(skillIndex))
+            attackerCharge?.AddSkillCharge();
+        else if (skillIndex == 2)
+            attackerCharge?.ConsumeUltimate();
+
+        // 5. จบเทิร์น หรือซ่อน highlight
+        ClearHighlight();
+        selectedPiece = null;
+        PieceStateManager.Instance.SetIDLE();
+        if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+
+        // ใช้ action (ปกติ/สกิล/อัลติ) → ลด action dot 1 จุดของหมากตัวนี้ + ล็อกเมื่อหมดจุด
+        if (SkillUIManager.Instance != null)
+            SkillUIManager.Instance.NotifyActionUsed(attacker);
+
+        if (ChessTurnManager.Instance != null)
+        {
+            ChessTurnManager.Instance.OnPieceMoved(attacker); // สั่งสลับเทิร์น
+        }
+    }
+
+    /// <summary>กระสุนบินจากผู้โจมตีไปเป้าหมาย แล้วค่อย ResolveHit — กันกดระหว่างบินด้วย isSliding</summary>
+    private System.Collections.IEnumerator FireProjectile(ChessPiece attacker, ChessPiece target, AttackManager atk, float damage)
+    {
+        isSliding = true;
+        GameObject bullet = atk.projectilePrefab != null ? Instantiate(atk.projectilePrefab) : CreatePlaceholderBullet();
+        Vector3 to = CellToWorld(target.cell);
+        bullet.transform.position = CellToWorld(attacker.cell);
+
+        while (target != null && Vector3.Distance(bullet.transform.position, to) > 0.01f)
+        {
+            bullet.transform.position = Vector3.MoveTowards(bullet.transform.position, to, atk.projectileSpeed * Time.deltaTime);
+            yield return null;
+        }
+
+        Destroy(bullet);
+        isSliding = false;
+        if (target == null) yield break; // เป้าหมายตายไปก่อนกระสุนถึง
+
+        CombatEffect.PlayHit(this, target.gameObject);
+        ResolveHit(attacker, target, damage, null);
+    }
+
+    // shortcut: ก้อนสี่เหลี่ยมสีเหลืองแทน sprite กระสุน, เลิกใช้เมื่อใส่ projectilePrefab ใน AttackManager
+    private static Sprite _bulletSprite;
+    private static GameObject CreatePlaceholderBullet()
+    {
+        if (_bulletSprite == null)
+            _bulletSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        var go = new GameObject("Bullet");
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = _bulletSprite;
+        sr.color = new Color(1f, 0.9f, 0.1f, 1f);
+        sr.sortingOrder = 100;
+        go.transform.localScale = Vector3.one * 0.3f;
+        return go;
+    }
+
+    /// <summary>ช่วง "โดน": กระเด็น knockbackDistance ช่อง + ดาเมจ (+ โดนซ้ำเมื่อชน) + ตาย — skill = null คือโจมตีปกติ</summary>
+    private void ResolveHit(ChessPiece attacker, ChessPiece target, float damage, SkillDatabaseSO skill)
+    {
         // 3. กระเด็นไปทางตรงข้าม knockbackDistance ช่อง (ปกติ 1) — หยุดเมื่อติดขอบ/พื้นที่เดินไม่ได้/มีหมาก
         Vector2Int dir = target.cell - attacker.cell;
         Vector2Int step = new Vector2Int(dir.x == 0 ? 0 : (int)Mathf.Sign(dir.x), dir.y == 0 ? 0 : (int)Mathf.Sign(dir.y));
-        int pushDistance = currentSelectedSkill != null ? currentSelectedSkill.knockbackDistance : 1;
+        int pushDistance = skill != null ? skill.knockbackDistance : 1;
         Vector2Int knockbackCell = target.cell;
         bool collided = false;
         for (int i = 0; i < pushDistance; i++)
@@ -733,7 +813,7 @@ public class ChessPieceManager : MonoBehaviour
         }
 
         // ชนสิ่งกีดขวาง + สกิลเปิด damageOnCollision → โดนดาเมจอีกรอบ
-        int hits = collided && currentSelectedSkill != null && currentSelectedSkill.damageOnCollision ? 2 : 1;
+        int hits = collided && skill != null && skill.damageOnCollision ? 2 : 1;
 
         // 4. ลดเลือด Target
         bool isDead = false;
@@ -766,33 +846,35 @@ public class ChessPieceManager : MonoBehaviour
         {
             RemovePiece(target.cell);
         }
+    }
 
-        // หัก mana ของสกิลที่ใช้ / โจมตีปกติได้ mana คืน
-        attackerMana?.ConsumeForSkill(skillIndex);
-        if (skillIndex == 0 && PlayerManaBar.Instance != null)
-            attackerMana?.RegenPercent(PlayerManaBar.Instance.attackManaGainPercent);
+    /// <summary>
+    /// ช่องโจมตีปกติของหมาก: ปกติ = ซ้าย/ขวา 1 ช่อง, ตัวยิง (rangedNormalAttack) = ไล่ตามแนว attackStyle
+    /// จนสุดกระดานหรือหมากตัวแรกที่ขวาง (Bishop = ทแยง, Rook = ตรง, Queen = ทั้งคู่)
+    /// </summary>
+    public Vector2Int[] GetNormalAttackOffsets(ChessPiece piece)
+    {
+        AttackManager atk = piece != null ? piece.GetComponent<AttackManager>() : null;
+        if (atk == null || !atk.rangedNormalAttack) return NormalAttackOffsets;
 
-        // ชาร์จ ultimate: ใช้ Skill 1/2 +25% / ใช้ Ultimate แล้วรีเซ็ต
-        UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
-        if (IsSkillIndex(skillIndex))
-            attackerCharge?.AddSkillCharge();
-        else if (skillIndex == 2)
-            attackerCharge?.ConsumeUltimate();
+        bool diagonal = atk.attackStyle == AttackManager.AttackStyle.Bishop || atk.attackStyle == AttackManager.AttackStyle.Queen;
+        bool straight = atk.attackStyle == AttackManager.AttackStyle.Rook || atk.attackStyle == AttackManager.AttackStyle.Queen;
+        if (!diagonal && !straight) return NormalAttackOffsets;
 
-        // 5. จบเทิร์น หรือซ่อน highlight
-        ClearHighlight();
-        selectedPiece = null;
-        PieceStateManager.Instance.SetIDLE();
-        if (SkillUIManager.Instance != null) SkillUIManager.Instance.HideAll();
+        var dirs = new List<Vector2Int>();
+        if (diagonal) dirs.AddRange(new[] { new Vector2Int(1, 1), new Vector2Int(-1, 1), new Vector2Int(1, -1), new Vector2Int(-1, -1) });
+        if (straight) dirs.AddRange(new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down });
 
-        // ใช้ action (ปกติ/สกิล/อัลติ) → ลด action dot 1 จุดของหมากตัวนี้ + ล็อกเมื่อหมดจุด
-        if (SkillUIManager.Instance != null)
-            SkillUIManager.Instance.NotifyActionUsed(attacker);
-
-        if (ChessTurnManager.Instance != null)
+        var offsets = new List<Vector2Int>();
+        foreach (var d in dirs)
         {
-            ChessTurnManager.Instance.OnPieceMoved(attacker); // สั่งสลับเทิร์น
+            for (Vector2Int c = piece.cell + d; IsInsideBoard(c); c += d)
+            {
+                offsets.Add(c - piece.cell);
+                if (!IsCellEmpty(c)) break; // กระสุนหยุดที่หมากตัวแรก
+            }
         }
+        return offsets.ToArray();
     }
 
     // ─── AOE Ultimate ───

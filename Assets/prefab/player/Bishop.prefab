@@ -167,7 +167,7 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7857456723346307608}
-  m_Enabled: 1
+  m_Enabled: 0
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 22100000, guid: 3959f2b51b0af2446b5b1b4868283e7a, type: 2}
   m_CullingMode: 0
@@ -345,8 +345,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerStatus_Chess: {fileID: 5693812552653624448}
   attackStyle: 2
-  damageMultiplier: 1
+  damageMultiplier: 2000
   damageBonus: 0
+  rangedNormalAttack: 1
+  projectilePrefab: {fileID: 0}
+  projectileSpeed: 12
   _finalDamage: 0
   _attackerName: 
 --- !u!114 &5693812552653624448

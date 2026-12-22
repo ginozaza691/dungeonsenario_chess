@@ -39,6 +39,16 @@ public class AttackManager : MonoBehaviour
     [Tooltip("ค่า flat bonus ที่บวกเพิ่มหลังจากคูณแล้ว")]
     public float damageBonus = 0f;
 
+    [Header("Ranged Normal Attack")]
+    [Tooltip("โจมตีปกติเป็นการยิงกระสุนตามแนว attackStyle")]
+    public bool rangedNormalAttack = false;
+
+    [Tooltip("Prefab กระสุน ว่าง = ก้อนสี่เหลี่ยมสีเหลือง")]
+    public GameObject projectilePrefab;
+
+    [Tooltip("ความเร็วกระสุน ช่อง/วินาที")]
+    public float projectileSpeed = 12f;
+
     // ─── Read-only Info ─────────────────────────────────────────────────────
 
     [Header("Debug Info (อ่านอย่างเดียว)")]
