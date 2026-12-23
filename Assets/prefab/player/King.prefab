@@ -71,6 +71,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 676b651dcd8bab84aa7e1d5ef97b466b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  weapon: {fileID: 11400000, guid: 87db30a5e1c88a84781c5e3f3f02e19a, type: 2}
   normalAttack: {fileID: 11400000, guid: 68ad0ed8167aae848922e2f70e41dede, type: 2}
   skill2: {fileID: 0}
   ultimate: {fileID: 11400000, guid: 77e8175c980bbc0478b0155e46684328, type: 2}

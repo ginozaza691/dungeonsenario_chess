@@ -331,12 +331,13 @@ public class ChessPieceManager : MonoBehaviour
     {
         if (piece == null) yield break;
         Transform t = piece.transform;
-        while (Vector3.Distance(t.position, targetPos) > 0.01f)
+        // t อาจถูก Destroy ระหว่าง slide (โดนกระเด็นแล้วตายในการตีเดียวกัน)
+        while (t != null && Vector3.Distance(t.position, targetPos) > 0.01f)
         {
             t.position = Vector3.MoveTowards(t.position, targetPos, slideSpeed * 1.5f * Time.deltaTime);
             yield return null;
         }
-        t.position = targetPos;
+        if (t != null) t.position = targetPos;
     }
 
     /// <summary>
@@ -520,6 +521,12 @@ public class ChessPieceManager : MonoBehaviour
             {
                 AttackPiece(selectedPiece, clickedPiece);
             }
+            // 3b. สกิล AOE (เช่น Tornado) → คลิกช่องใดก็ได้ในระยะเพื่อร่าย ไม่ต้องมีศัตรูอยู่ก่อน
+            else if (PieceStateManager.Instance.IsATK && currentSelectedSkill != null && currentSelectedSkill.isAOE &&
+                     currentAttackHighlightCells.Contains(clickedCell))
+            {
+                AttackPiece(selectedPiece, null);
+            }
             // 4. สถานะ IDLE และคลิกช่องว่างในระยะเดิน → เดินปกติ
             else if (PieceStateManager.Instance.IsIDLE && clickedPiece == null && selectedPiece.CanMoveTo(clickedCell))
             {
@@ -580,45 +587,46 @@ public class ChessPieceManager : MonoBehaviour
     // ─────────────────────────────────────────
 
     /// <summary>
-    /// หา index ของสกิลที่กำลังเลือก (0=Normal, 1=สกิลประจำตัว, 2=Ultimate, 3=สกิลอื่น/สกิลอาวุธ)
-    /// ใช้เทียบ currentSelectedSkill กับ SkillHolder ของหมากที่โจมตี
+    /// หา index ของสกิลที่กำลังเลือก (0=Normal, 1=Skill 1, 2=Ultimate, 3=Skill 2)
+    /// Skill 1, 2 มาจากอาวุธที่สวมใส่ (SkillHolder.Skill1/Skill2)
     /// </summary>
     private int ResolveSkillIndex(ChessPiece attacker)
     {
-        // currentSelectedSkill == null → Normal Attack (ปุ่ม normal ใช้ AttackStyle)
+        // currentSelectedSkill == null → Normal Attack
         if (currentSelectedSkill == null) return 0;
 
         SkillHolder holder = attacker.GetComponent<SkillHolder>();
         if (holder != null)
         {
-            if (currentSelectedSkill == holder.skill2) return 1;
             if (currentSelectedSkill == holder.ultimate) return 2;
-
-            // สกิลประจำตัว fallback: ตัวละครที่ยังไม่ได้ตั้ง skill2 จะใช้ normalAttack SO
-            if (currentSelectedSkill == holder.normalAttack) return 1;
+            if (currentSelectedSkill == holder.Skill1) return 1;
+            if (currentSelectedSkill == holder.Skill2) return 3;
         }
 
-        // สกิลที่ไม่ตรงกับช่องใดของ holder (รวมกรณี holder == null) นับเป็นสกิลอาวุธ (Skill 2 ตาม Design):
-        // หัก mana เท่าสกิล (skill2CostPercent) แต่ไม่ชาร์จ ultimate
-        return 3;
+        // ไม่ตรงกับช่องใดของ holder (เช่น holder == null) — ไม่ควรเกิด นับเป็น Skill 1 (หัก mana + ชาร์จ) และเตือนไว้
+        Debug.LogWarning($"[ChessPieceManager] สกิล '{currentSelectedSkill.skillName}' ไม่ตรงกับ SkillHolder ของ {attacker.name} — นับเป็น Skill 1");
+        return 1;
     }
+
+    private static bool IsSkillIndex(int skillIndex) => skillIndex == 1 || skillIndex == 3;
 
     /// <summary>ระยะโจมตีปกติตาม Design: 1 ช่องซ้ายหรือขวา (แกน X)</summary>
     public static readonly Vector2Int[] NormalAttackOffsets = { new Vector2Int(-1, 0), new Vector2Int(1, 0) };
 
+    /// <summary>โจมตี/ใช้สกิล — สกิล AOE ส่ง target = null ได้ (ร่ายรอบตัว)</summary>
     public void AttackPiece(ChessPiece attacker, ChessPiece target)
     {
-        if (attacker == null || target == null) return;
+        if (attacker == null) return;
 
         // action = 0 → โจมตี/สกิล/อัลติไม่ได้ (กันกรณีเลือกสกิลค้างไว้ก่อนจุดหมด)
         if (attacker.isPlayerPiece && ActionPoint.Instance != null &&
             !ActionPoint.Instance.HasPoints(attacker.playerIndex))
             return;
 
-        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=สกิลประจำตัว, 2=Ultimate, 3=สกิลอาวุธ)
+        // หาว่ากำลังใช้สกิลไหน (0=Normal, 1=Skill 1, 2=Ultimate, 3=Skill 2)
         int skillIndex = ResolveSkillIndex(attacker);
 
-        // เช็ค mana ก่อนใช้สกิล (รวม AOE Ultimate) — mana ไม่พอและเปิด prevent ไว้ → ยกเลิก
+        // เช็ค mana ก่อนใช้สกิล (รวมสกิล AOE) — mana ไม่พอ→ยกเลิก
         PlayerMana attackerMana = attacker.GetComponent<PlayerMana>();
         if (attackerMana != null && !attackerMana.CanUseSkill(skillIndex))
         {
@@ -626,12 +634,14 @@ public class ChessPieceManager : MonoBehaviour
             return;
         }
 
-        // AOE Ultimate: ตี enemy ทั้งหมดในระยะ + instant kill + debuff
+        // AOE: ตี enemy ทั้งหมดในระยะ (+ ดูด / instant kill / debuff ตาม SO)
         if (currentSelectedSkill != null && currentSelectedSkill.isAOE)
         {
-            ExecuteAOEUltimate(attacker, skillIndex);
+            ExecuteAOESkill(attacker, skillIndex);
             return;
         }
+
+        if (target == null) return;
 
         // 1. คำนวณดาเมจ
         float damage = 10f; // Default fallback
@@ -662,48 +672,52 @@ public class ChessPieceManager : MonoBehaviour
         SpawnSkillEffect(attacker, target, skillIndex);
         CombatEffect.Play(this, attacker.gameObject, target.gameObject);
 
-        // 3. ทำให้กระเด็น 1 บล็อกไปทางตรงข้าม (คำนวณทิศทางกระเด็น)
+        // 3. กระเด็นไปทางตรงข้าม knockbackDistance ช่อง (ปกติ 1) — หยุดเมื่อติดขอบ/พื้นที่เดินไม่ได้/มีหมาก
         Vector2Int dir = target.cell - attacker.cell;
-        int pushX = dir.x == 0 ? 0 : (int)Mathf.Sign(dir.x);
-        int pushY = dir.y == 0 ? 0 : (int)Mathf.Sign(dir.y);
-        
-        Vector2Int knockbackCell = target.cell + new Vector2Int(pushX, pushY);
-
-        if (IsInsideBoard(knockbackCell) && IsWalkablePath(knockbackCell) && IsCellEmpty(knockbackCell))
+        Vector2Int step = new Vector2Int(dir.x == 0 ? 0 : (int)Mathf.Sign(dir.x), dir.y == 0 ? 0 : (int)Mathf.Sign(dir.y));
+        int pushDistance = currentSelectedSkill != null ? currentSelectedSkill.knockbackDistance : 1;
+        Vector2Int knockbackCell = target.cell;
+        bool collided = false;
+        for (int i = 0; i < pushDistance; i++)
         {
-            // ย้ายเป้าหมายไปยัง knockbackCell
-            pieceMap.Remove(target.cell);
-            target.cell = knockbackCell;
-            pieceMap[knockbackCell] = target;
-            StartCoroutine(SlideCoroutineSimple(target, CellToWorld(knockbackCell)));
+            Vector2Int next = knockbackCell + step;
+            if (!IsInsideBoard(next) || !IsWalkablePath(next) || !IsCellEmpty(next)) { collided = true; break; }
+            knockbackCell = next;
+        }
+        if (knockbackCell != target.cell)
+        {
+            ForceMovePiece(target, knockbackCell);
             Debug.Log($"[ChessPieceManager] เป้าหมายกระเด็นไปที่ {knockbackCell}");
         }
-        else
-        {
-            Debug.Log($"[ChessPieceManager] เป้าหมายกระเด็นไม่ได้ (ติดขอบ/สิ่งกีดขวาง/มีคนอยู่) ที่ {knockbackCell}");
-        }
+
+        // ชนสิ่งกีดขวาง + สกิลเปิด damageOnCollision → โดนดาเมจอีกรอบ
+        int hits = collided && currentSelectedSkill != null && currentSelectedSkill.damageOnCollision ? 2 : 1;
 
         // 4. ลดเลือด Target
         bool isDead = false;
         MonsterHealthBar mhb = target.GetComponent<MonsterHealthBar>();
         HealthManager hm = target.GetComponent<HealthManager>();
 
-        if (mhb != null)
+        for (int h = 0; h < hits && !isDead; h++)
         {
-            // monster — ใช้ MonsterHealthBar
-            mhb.takingDamage(damage);
-            if (mhb.healthAmount <= 0) isDead = true;
+            if (mhb != null)
+            {
+                // monster — ใช้ MonsterHealthBar
+                mhb.takingDamage(damage);
+                if (mhb.healthAmount <= 0) isDead = true;
+            }
+            else if (hm != null)
+            {
+                // player — ใช้ HealthManager (ที่ setHealthBar อ่าน)
+                hm.takingDamage(damage);
+                if (hm.healthAmount <= 0) isDead = true;
+            }
+            else
+            {
+                isDead = true; // ไม่มีหลอดเลือด ถือว่าตาย
+            }
         }
-        else if (hm != null)
-        {
-            // player — ใช้ HealthManager (ที่ setHealthBar อ่าน)
-            hm.takingDamage(damage);
-            if (hm.healthAmount <= 0) isDead = true;
-        }
-        else
-        {
-            isDead = true; // ไม่มีหลอดเลือด ถือว่าตาย
-        }
+        if (hits > 1) Debug.Log($"[ChessPieceManager] {target.name} ชนสิ่งกีดขวาง — โดนดาเมจอีกรอบ");
 
         if (isDead)
         {
@@ -715,9 +729,9 @@ public class ChessPieceManager : MonoBehaviour
         if (skillIndex == 0 && PlayerManaBar.Instance != null)
             attackerMana?.RegenPercent(PlayerManaBar.Instance.attackManaGainPercent);
 
-        // ชาร์จ ultimate: ใช้ Skill ประจำตัว +25% / ใช้ Ultimate แล้วรีเซ็ต
+        // ชาร์จ ultimate: ใช้ Skill 1/2 +25% / ใช้ Ultimate แล้วรีเซ็ต
         UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
-        if (skillIndex == 1)
+        if (IsSkillIndex(skillIndex))
             attackerCharge?.AddSkillCharge();
         else if (skillIndex == 2)
             attackerCharge?.ConsumeUltimate();
@@ -740,9 +754,12 @@ public class ChessPieceManager : MonoBehaviour
 
     // ─── AOE Ultimate ───
 
-    private void ExecuteAOEUltimate(ChessPiece attacker, int skillIndex)
+    private void ExecuteAOESkill(ChessPiece attacker, int skillIndex)
     {
         var skill = currentSelectedSkill;
+
+        // Tornado: ดูดศัตรูเข้ามาก่อน แล้วค่อยหาเป้าในระยะ
+        if (skill.pullAllEnemies) PullEnemiesToward(attacker);
         AttackManager atk = attacker.GetComponent<AttackManager>();
         float baseDmg = 10f;
         if (atk != null && atk.playerStatus_Chess != null)
@@ -836,6 +853,7 @@ public class ChessPieceManager : MonoBehaviour
         attackerMana?.ConsumeForSkill(skillIndex);
         UltimateCharge attackerCharge = attacker.GetComponent<UltimateCharge>();
         if (skillIndex == 2) attackerCharge?.ConsumeUltimate();
+        else if (IsSkillIndex(skillIndex)) attackerCharge?.AddSkillCharge();
 
         // จบเทิร์น
         ClearHighlight();
@@ -850,7 +868,30 @@ public class ChessPieceManager : MonoBehaviour
     }
 
     /// <summary>
-    /// เสกเอฟเฟกต์ของสกิลที่ใช้ (0=Normal จาก holder.normalAttack, 1=Skill2, 2=Ultimate)
+    /// ดูดศัตรูทุกตัวเข้าหา caster 1 ช่องตามแกน X (ตามภาพตัวอย่างใน Design)
+    /// ตัวที่ติด caster แล้ว / ช่องถัดไปเดินไม่ได้หรือมีหมาก → ไม่ขยับ (ไม่ตก platform)
+    /// </summary>
+    private void PullEnemiesToward(ChessPiece caster)
+    {
+        var enemies = new List<ChessPiece>();
+        foreach (var p in pieceMap.Values)
+            if (p != null && p.isPlayerPiece != caster.isPlayerPiece) enemies.Add(p);
+
+        // ตัวที่ใกล้กว่าขยับก่อน กันตัวหลังติดตัวหน้าที่ยังไม่ขยับ
+        enemies.Sort((a, b) => Mathf.Abs(a.cell.x - caster.cell.x).CompareTo(Mathf.Abs(b.cell.x - caster.cell.x)));
+
+        foreach (var e in enemies)
+        {
+            int dx = caster.cell.x - e.cell.x;
+            if (dx == 0) continue;
+            Vector2Int next = e.cell + new Vector2Int(dx > 0 ? 1 : -1, 0);
+            if (!IsWalkablePath(next) || !IsCellEmpty(next)) continue;
+            ForceMovePiece(e, next);
+        }
+    }
+
+    /// <summary>
+    /// เสกเอฟเฟกต์ของสกิลที่ใช้ (0=Normal จาก holder.normalAttack, อื่นๆ = สกิลที่เลือกอยู่)
     /// ค่าตำแหน่ง/การหมุน/อายุ มาจาก SkillDatabaseSO.effect* ทั้งหมด
     /// </summary>
     private void SpawnSkillEffect(ChessPiece attacker, ChessPiece target, int skillIndex)
@@ -858,14 +899,7 @@ public class ChessPieceManager : MonoBehaviour
         SkillHolder holder = attacker.GetComponent<SkillHolder>();
         if (holder == null) return;
 
-        SkillDatabaseSO usedSkill;
-        switch (skillIndex)
-        {
-            case 1: usedSkill = holder.skill2 != null ? holder.skill2 : holder.normalAttack; break;
-            case 2: usedSkill = holder.ultimate; break;
-            case 3: usedSkill = currentSelectedSkill; break;
-            default: usedSkill = holder.normalAttack; break;
-        }
+        SkillDatabaseSO usedSkill = skillIndex == 0 || currentSelectedSkill == null ? holder.normalAttack : currentSelectedSkill;
 
         if (usedSkill == null || usedSkill.effectPrefab == null) return;
 

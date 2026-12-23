@@ -1,11 +1,36 @@
 using UnityEngine;
 
+/// <summary>
+/// สกิลของตัวละคร: โจมตีปกติ + Ultimate เป็นของตัวละคร ส่วน Skill 1, 2 มาจากอาวุธที่สวมใส่
+/// ไม่สวมอาวุธ = ไม่มี Skill 1, 2
+/// </summary>
 public class SkillHolder : MonoBehaviour
 {
-    [Tooltip("สกิลอาวุธจาก item ที่สวมใส่ (เว้นว่างได้)")]
-    public SkillDatabaseSO weaponSkill;
+    [Tooltip("อาวุธที่สวมใส่")]
+    public WeaponSO weapon;
 
     public SkillDatabaseSO normalAttack;
-    public SkillDatabaseSO skill2;
     public SkillDatabaseSO ultimate;
+
+    public SkillDatabaseSO Skill1 => weapon != null ? weapon.skill1 : null;
+    public SkillDatabaseSO Skill2 => weapon != null ? weapon.skill2 : null;
+
+    /// <summary>ตัวละครนี้ถนัดอาวุธประเภทนี้หรือไม่ (CharacterSO.weaponType)</summary>
+    public bool CanEquip(WeaponSO w)
+    {
+        if (w == null) return false;
+        var status = GetComponent<PlayerStatus_chess>();
+        return status != null && status.characterData != null &&
+               status.characterData.weaponType == w.itemType;
+    }
+
+    /// <summary>สวมอาวุธ — คืน false ถ้าไม่ถนัด</summary>
+    public bool Equip(WeaponSO w)
+    {
+        if (!CanEquip(w)) return false;
+        weapon = w;
+        return true;
+    }
+
+    public void Unequip() => weapon = null;
 }

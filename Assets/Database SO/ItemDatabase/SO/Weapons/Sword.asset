@@ -19,7 +19,9 @@ MonoBehaviour:
   itemSprite: {fileID: 21300000, guid: c7ba76ba6d77c7a4e8667b742f2ac8e1, type: 3}
   itemType: 2
   slotType: 1
-  damage: 10
   category: 2
   buffStat: 0
   buffAmount: 0
+  damage: 10
+  skill1: {fileID: 11400000, guid: 2bca00618e6c7f54d926987f8c138210, type: 2}
+  skill2: {fileID: 11400000, guid: e36015a9eb601f24c83fdb2c4c70984d, type: 2}

@@ -27,9 +27,17 @@ public class SkillDatabaseSO : ScriptableObject
    [Tooltip("ค่า flat bonus ที่บวกเพิ่มหลังคูณแล้ว")]
    public float skillDamageBonus = 0f;
 
-   [Header("AOE Ultimate")]
+   [Header("Knockback")]
+   [Tooltip("จำนวนช่องที่ผลักเป้าหมาย")]
+   [Min(0)] public int knockbackDistance = 1;
+   [Tooltip("ผลักไปชนสิ่งกีดขวางแล้วโดนดาเมจซ้ำ")]
+   public bool damageOnCollision = false;
+
+   [Header("AOE")]
    [Tooltip("สกิลนี้ตี enemy ทั้งหมดในระยะ attackRange")]
    public bool isAOE = false;
+   [Tooltip("ก่อนตี ดูดศัตรูทุกตัวบนกระดานเข้าหาผู้ใช้ 1 ช่องตามแกน X")]
+   public bool pullAllEnemies = false;
    [Tooltip("HP สัดส่วนที่ต่ำกว่านี้ตายทันที 0 = ปิด")]
    [Range(0f, 1f)] public float instantKillThreshold = 0f;
    [Tooltip("สัดส่วนดาเมจที่ลดให้ enemy ที่รอด")]

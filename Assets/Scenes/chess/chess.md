@@ -12,13 +12,21 @@ Work log: [`chess_history.md`](chess_history.md).
 
 ## Resources (per player piece)
 - **Stamina Point** (`StaminaPoint.cs`): dots at `StaminaPoint > AllStaminaPlayer > stamina1..4`. +1 per player turn (max 4), moving costs 1 (`ChessPieceManager.MovePiece`). Only existing players' dots are shown.
-- **Mana** (`PlayerMana.cs` + `PlayerManaBar.cs`): bars at `PlayerManaBar > ManaBorder (1..4) > mana > submana`. Combat Rules (issue #14): Attack +10 (`attackManaGainPercent`), Defend (`ManaRefillButton`) +10, Skill 1 / Skill 2 (weapon) -10 (`skill2CostPercent`), Ultimate -20 (`ultimateCostPercent`); `normalAttackCostPercent` = 0. Skill index: 0 Normal, 1 character skill, 2 Ultimate, 3 weapon/other skill. Regenerates `regenPercentPerTurn` (default 10%) at the start of each player turn.
+- **Mana** (`PlayerMana.cs` + `PlayerManaBar.cs`): bars at `PlayerManaBar > ManaBorder (1..4) > mana > submana`. Combat Rules (issue #14): Attack +10 (`attackManaGainPercent`), Defend (`ManaRefillButton`) +10, Skill 1 / Skill 2 (weapon) -10 (`skill2CostPercent`), Ultimate -20 (`ultimateCostPercent`); `normalAttackCostPercent` = 0. Skill index: 0 Normal, 1 Skill 1, 2 Ultimate, 3 Skill 2 (1 and 3 charge the ultimate). Regenerates `regenPercentPerTurn` (default 10%) at the start of each player turn.
 - **Action Point** (`ActionPoint.cs`): 2 dots per piece per turn; attack / defend / skill 1 / skill 2 / ultimate each cost 1. At 0 the bar locks and `ChessPieceManager.AttackPiece` refuses the action.
 - **Ultimate Charge** (`UltimateCharge.cs`): 0..100 per piece, +`chargePerSkillUse` (25) per character-skill use, Ultimate only at 100% and consumes it.
 - `PlayerMana` + `UltimateCharge` + `playerIndex` (0-3) are added automatically in `ChessPieceManager.PlacePiece`.
 
+## Weapons (issue #12)
+- `SkillHolder.weapon` (`WeaponSO`) provides Skill 1 / Skill 2 (`WeaponSO.skill1/skill2`, read via `SkillHolder.Skill1/Skill2`); no weapon = no skills. Normal attack + Ultimate stay on the character.
+- `SkillHolder.Equip/Unequip/CanEquip`: a character only equips its own weapon type (`CharacterSO.weaponType` vs `WeaponSO.itemType`): King = `sword`, Bishop = `magic`, others `none`.
+- Design: the Ultimate charges (+25) from both weapon skills (Skill 1 and Skill 2) only. A character without a weapon cannot charge it until it equips one (currently everyone except the King).
+- The King prefab starts with `Sword` (Skill 1 `SwordSkill1_KnockbackStrike`, Skill 2 `SwordSkill2_Tornado` in `Assets/Database SO/SkillStatSO/Skill`).
+- Skill data knobs on `SkillDatabaseSO`: `knockbackDistance` (default 1), `damageOnCollision` (second hit when the push is blocked), `pullAllEnemies` (AOE pre-step: every enemy moves 1 cell toward the caster on X, never into blocked/unwalkable cells).
+- AOE skills cast by clicking any highlighted cell (no enemy needed).
+
 ## UI behaviour
-- Four buttons on the bar, left to right: Weapon Skill (`WeaponSkillButton`, item hook), Mana Refill (`ManaRefillButton`, +10%), Normal Attack (`SkillButtonUI` with `useAttackStyle`), Skill+Ultimate (`SkillUltimateButton`, gray charge bar + pulsing glow at 100%).
+- Four buttons on the bar, left to right: Skill 1 (`WeaponSkillButton`, grey without a weapon), Defend (`ManaRefillButton`, +10%), Normal Attack (`SkillButtonUI` with `useAttackStyle`), Skill 2 + Ultimate (`SkillUltimateButton`, gray charge bar + pulsing glow at 100%; becomes the Ultimate when charged).
 - `SkillButtonUI` owns selection/highlight; it exposes `handlePointerClick` so wrapper buttons can own the click, and falls back to `AttackManager.attackStyle` range when a skill has no `attackRange`.
 - Player turn ends only via the `EndT` button (`ChessTurnManager.EndPlayerTurn`); the enemy turn still auto-ends when every enemy piece moved.
 - Normal attack targets only 1 cell left/right (`ChessPieceManager.NormalAttackOffsets`); skills keep their own `attackRange`.

@@ -3,12 +3,8 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// ปุ่มสกิลอาวุธ (Weapon Skill)
-///
-/// ตอนนี้ยังไม่มีระบบ item จึงยังไม่ผูกสกิลจริง — เตรียม API ไว้ให้ระบบ item เรียก:
-///   SetWeaponSkill(SkillDatabaseSO skill, Sprite icon)
-///
-/// เมื่อมีสกิลถูกผูก ปุ่มจะเลือกสกิลนั้น (ใช้ highlight/ยิงผ่าน SkillButtonUI)
+/// ปุ่ม Skill 1 ของอาวุธที่สวมใส่ (SkillHolder.Skill1)
+/// ไม่มีอาวุธ = ไม่มีสกิล ปุ่มเป็นสีเทาและกดไม่ได้
 /// </summary>
 public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
 {
@@ -35,7 +31,6 @@ public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
 
     private bool _interactable = true;
     private SkillHolder _holder;
-    private SkillDatabaseSO _defaultWeaponSkill;
     private Sprite _defaultIcon;
 
     public bool IsInteractable => _interactable;
@@ -43,34 +38,17 @@ public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
     private void Awake()
     {
         if (skillButton == null) skillButton = GetComponent<SkillButtonUI>();
-        _defaultWeaponSkill = weaponSkill;
         _defaultIcon = icon;
         ApplyIcon();
     }
 
-    /// <summary>ผูกกับ SkillHolder ของหมาก (ระบบ item จะ override สกิลภายหลังได้)</summary>
+    /// <summary>ผูกกับ SkillHolder ของหมาก → ใช้ Skill 1 ของอาวุธ</summary>
     public void SetHolder(SkillHolder holder)
     {
         _holder = holder;
-
-        if (_holder != null && _holder.weaponSkill != null)
-            SetWeaponSkill(_holder.weaponSkill, _holder.weaponSkill.skillIcon);
-        else
-            SetWeaponSkill(_defaultWeaponSkill, _defaultIcon);
-    }
-
-    /// <summary>ผูกสกิลอาวุธ (เรียกจากระบบ item ได้)</summary>
-    public void SetWeaponSkill(SkillDatabaseSO skill, Sprite iconOverride = null)
-    {
+        SkillDatabaseSO skill = _holder != null ? _holder.Skill1 : null;
         weaponSkill = skill;
-        if (iconOverride != null) icon = iconOverride;
-        ApplyIcon();
-    }
-
-    /// <summary>ลบสกิลอาวุธออก (ไม่มี item สวมใส่)</summary>
-    public void ClearWeaponSkill()
-    {
-        weaponSkill = null;
+        icon = skill != null && skill.skillIcon != null ? skill.skillIcon : _defaultIcon;
         ApplyIcon();
     }
 
@@ -87,7 +65,8 @@ public class WeaponSkillButton : MonoBehaviour, IPointerClickHandler
     /// <summary>เปิด/ปิดปุ่มพร้อมเปลี่ยนสี (เทาเมื่อปิด)</summary>
     public void SetInteractable(bool value)
     {
-        _interactable = value;
+        _interactable = value && weaponSkill != null; // ไม่มีอาวุธ = เทาเสมอ
+        value = _interactable;
         if (iconImage != null)
             iconImage.color = value ? normalColor : disabledColor;
     }

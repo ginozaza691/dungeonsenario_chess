@@ -54,10 +54,12 @@ public class SkillUltimateButton : MonoBehaviour, IPointerClickHandler
     private bool _interactable = true;
     private float _lastFill = -1f;
     private bool _lastFull;
+    private Sprite _defaultIcon;
 
     private void Awake()
     {
         if (skillButton == null) skillButton = GetComponent<SkillButtonUI>();
+        if (iconImage != null) _defaultIcon = iconImage.sprite;
         SetFullVisual(false, 0f);
     }
 
@@ -68,9 +70,10 @@ public class SkillUltimateButton : MonoBehaviour, IPointerClickHandler
         _holder = holder;
         _charge = piece != null ? piece.GetComponent<UltimateCharge>() : null;
 
+        // สกิลไม่มี icon / ไม่มีสกิล → กลับไปใช้ icon เริ่มต้น (กัน icon ของตัวก่อนค้าง)
         SkillDatabaseSO skill = ResolveSkill();
-        if (useCharacterSkillIcon && iconImage != null && skill != null && skill.skillIcon != null)
-            iconImage.sprite = skill.skillIcon;
+        if (useCharacterSkillIcon && iconImage != null)
+            iconImage.sprite = skill != null && skill.skillIcon != null ? skill.skillIcon : _defaultIcon;
 
         Refresh();
     }
@@ -89,15 +92,8 @@ public class SkillUltimateButton : MonoBehaviour, IPointerClickHandler
         skillButton.ToggleSelection();
     }
 
-    /// <summary>
-    /// สกิลประจำตัว: ใช้ช่อง skill2 ถ้ามี ไม่งั้น fallback ไปที่ normalAttack
-    /// (ตัวละครในโปรเจกต์นี้ยังไม่ได้ตั้ง skill2)
-    /// </summary>
-    private SkillDatabaseSO ResolveSkill()
-    {
-        if (_holder == null) return null;
-        return _holder.skill2 != null ? _holder.skill2 : _holder.normalAttack;
-    }
+    /// <summary>Skill 2 จากอาวุธที่สวมใส่ (ไม่มีอาวุธ = null)</summary>
+    private SkillDatabaseSO ResolveSkill() => _holder != null ? _holder.Skill2 : null;
 
     /// <summary>เปิด/ปิดปุ่ม (ไม่ล็อกตาม action — จำกัดด้วย mana/ชาร์จ)</summary>
     public void SetInteractable(bool value)
