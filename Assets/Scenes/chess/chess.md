@@ -15,7 +15,7 @@ Work log: [`chess_history.md`](chess_history.md).
 - **Stamina Point** (`StaminaPoint.cs`): dots at `StaminaPoint > AllStaminaPlayer > stamina1..4`. +1 per player turn (max 4), moving costs 1 (`ChessPieceManager.MovePiece`). Only existing players' dots are shown.
 - **Mana** (`PlayerMana.cs` + `PlayerManaBar.cs`): bars at `PlayerManaBar > ManaBorder (1..4) > mana > submana`. Combat Rules (issue #14): Attack +10 (`attackManaGainPercent`), Defend (`ManaRefillButton`) +10, Skill 1 / Skill 2 (weapon) -10 (`skill2CostPercent`), Ultimate -20 (`ultimateCostPercent`); `normalAttackCostPercent` = 0. Skill index: 0 Normal, 1 Skill 1, 2 Ultimate, 3 Skill 2 (1 and 3 charge the ultimate). Regenerates `regenPercentPerTurn` (default 10%) at the start of each player turn.
 - **Action Point** (`ActionPoint.cs`): 2 dots per piece per turn; attack / defend / skill 1 / skill 2 / ultimate each cost 1. At 0 the bar locks and `ChessPieceManager.AttackPiece` refuses the action.
-- **Ultimate Charge** (`UltimateCharge.cs`): 0..100 per piece, +`chargePerSkillUse` (25) per character-skill use, Ultimate only at 100% and consumes it.
+- **Ultimate Charge** (`UltimateCharge.cs`): 0..100 per piece, +`chargePerSkillUse` (25) per Skill 1 / Skill 2 use, Ultimate only at 100% and consumes it. No on-screen charge bar (the Ultimate button simply appears when ready).
 - `PlayerMana` + `UltimateCharge` + `playerIndex` (0-3) are added automatically in `ChessPieceManager.PlacePiece`.
 
 ## Weapons (issue #12)
@@ -42,7 +42,7 @@ Work log: [`chess_history.md`](chess_history.md).
 - Knockback pushes the target 1 cell away and is skipped when that cell is off the board, not a walkable path (platform edge) or occupied.
 - A piece is always selectable (skills stay usable when stamina is out; the move highlight is hidden). Only `ChessPiece.isStunned` blocks selection.
 - Selecting a piece highlights its player UI (`PlayerUIHighlight` + `UIGlowOutline` for stamina dots).
-- Weapon/Mana/Normal buttons lock per piece after an action (`ChessPiece.hasUsedActionThisTurn`); Skill/Ultimate stays usable (limited by mana/charge).
+- Every bar action spends 1 action point; at 0 the Normal / Block / Weapon buttons grey out and the Ultimate button hides (`SkillUIManager.RefreshActionLock`).
 - The legacy `ActionPieceMenu` / `action` / `piece` tab flow was removed.
 
 ## Death UI
@@ -51,23 +51,28 @@ Work log: [`chess_history.md`](chess_history.md).
 
 ## Skill effects
 - `SkillDatabaseSO` (`Assets/Database SO/SkillStatSO`) carries `effectPrefab` / `effectAnchor` / `effectOffset` / `effectFaceTarget` / `effectStretchToTarget` / `effectScale` / `effectLifetime`.
-- `ChessSkillEffectSpawner.Spawn(skill, casterPos, targetPos, caster, target)` spawns the VFX, raises its sorting above both pieces so it draws on top, disables legacy `skillEffect` components and destroys it after the lifetime.
-- `ChessPieceManager.SpawnSkillEffect` resolves the skill from the attacker's `SkillHolder` (`normalAttack` / `skill2` / `ultimate`), using `normalAttack` as the character-skill fallback while `skill2` is unset.
+- `ChessSkillEffectSpawner.Spawn(skill, casterPos, targetPos, caster, target)` spawns the VFX, raises its sorting above both pieces so it draws on top, disables legacy `skillEffect` components and destroys it after the lifetime. The overload with a `ChessPieceManager` spawns `TornadoSkillEffect` prefabs (continuous damage, own lifetime).
+- `ChessPieceManager.SpawnSkillEffect` uses `currentSelectedSkill`, or the `normalAttack` SO for a normal attack. Ranged normal attacks skip it (the bullet is the effect).
 
 ## Build tool
-- `Tools/Build Skill Action Bar` (`Assets/Editor/BuildSkillActionBar.cs`) rebuilds `skillActionBar` (4 buttons + charge bar + aura) and saves the scene. It refuses to run in play mode.
+- `Tools/Build Skill Action Bar` (`Assets/Editor/BuildSkillActionBar.cs`) rebuilds `skillActionBar` (Normal Attack, Block, Weapon Skill 1, Weapon Skill 2, Ultimate + `ActionDots`, anchored bottom-center), wires `SkillUIManager` / `ActionPoint.dots` and saves the scene. It refuses to run in play mode.
+- `Tools/Tornado/Create Tornado Effect Prefab` (`Assets/Editor/TornadoPrefabSetup.cs`, teammate) rebuilds `TornadoEffect.prefab` from `Assets/sprite/skill/tornado`.
 
 ## Scene-specific paths
 - `SkillButtonUI.cs`, `SkillUIManager.cs`, `PlayerManaBar.cs`, `PlayerUIHighlight.cs`, `UIGlowOutline.cs`, `EndTurnButton.cs`, `WeaponSkillButton.cs`, `ManaRefillButton.cs`, `UltimateButton.cs` - `Assets/Script/UI`
-- `ChessPieceManager.cs`, `ChessPiece.cs`, `ChessTurnManager.cs`, `PlayerMana.cs`, `UltimateCharge.cs` - `Assets/Script/Chess`
-- `StaminaPoint.cs`, `setHealthBar.cs` - `Assets/Script/player`
+- `ChessPieceManager.cs`, `ChessPiece.cs`, `ChessTurnManager.cs`, `ChessSetup.cs`, `CombatEffect.cs`, `PlayerMana.cs`, `UltimateCharge.cs` - `Assets/Script/Chess`
+- `StaminaPoint.cs`, `setHealthBar.cs`, `AnimationEventReceiver.cs` - `Assets/Script/player`
+- `MonsterStatus.cs`, `MonsterHealthBar.cs` - `Assets/Script/monster`
+- `TornadoSkillEffect.cs` - `Assets/Script/skill`
+- `ActionPoint.cs` - `Assets/Script/UI`
 - `charecterpotail.cs` - `Assets`
 - `UIGrayscale.shader` - `Assets/Resources`
 - `AttackManager.cs` - `Assets/Script/Character`
 - `ChessSkillEffectSpawner.cs` - `Assets/Script/skill`
 - `SkillDatabaseSO.cs` - `Assets/Database SO/SkillStatSO`
-- `BuildSkillActionBar.cs` - `Assets/Editor`
+- `BuildSkillActionBar.cs`, `TornadoPrefabSetup.cs` - `Assets/Editor`
+- Assets: `kingUltimate.asset`, `SwordSkill1_KnockbackStrike.asset`, `SwordSkill2_Tornado.asset` - `Assets/Database SO/SkillStatSO/Skill`; `TornadoEffect.prefab` - `Assets/prefab/skill/tornado`; `player.controller` - `Assets/Animations/playerMonvment`
 
 ## Verify
 - `dotnet build Assembly-CSharp.csproj` / `Assembly-CSharp-Editor.csproj` -> 0 errors.
-- Play mode: select a piece, check stamina dots, mana bar, 4 buttons, charge 25 -> 100 + aura, ultimate selection, effect drawn over the target.
+- Play mode: select a piece, check stamina dots, mana bar, the 5-button bar + action dots, Ultimate appearing at 100% charge, King animations / facing, Tornado VFX on the floor, Bishop bullet, death X + grayscale portrait. Use the smoke-test approach from AGENTS.md (temporary editor menu + `Editor.log`).

@@ -13,6 +13,7 @@ Work log: [`headQuater_history.md`](headQuater_history.md).
 ## Character select (`CharacterSelectUI.cs`)
 - Closed by default. Opened by the top-centre **Play** button or `P`; `Esc` closes. The Play button hides while open.
 - Layout: 17% tabs (Stat / Weapon) / 34% preview (icon + name) / 49% team chips 1-4 + stats + 3 skills / 27% card strip.
+- The 3 skill icons are `SkillHolder.Skill1` / `Skill2` / `ultimate` of the character prefab (Skill 1/2 come from the equipped weapon; Skill 1 falls back to `normalAttack` for now).
 - Cards come from `Assets/prefab/cha.prefab`; clicking previews + assigns to the selected chip (swap if already in the team, auto-advance to the next empty slot).
 - `ยืนยัน` saves the team and closes; level select is not implemented yet (`Confirm()` only logs).
 - Team persistence: `TeamManager` stores `chaId` strings in PlayerPrefs (`TeamChaIds`) and resolves them per scene against `playerspwner.allplayerspawner`; `selectedCharacterIDs` stays available for level scripts.
@@ -37,6 +38,7 @@ Work log: [`headQuater_history.md`](headQuater_history.md).
 ## Theme / language
 - Pixel-art palette sampled from `Assets/sprite/scene/hq.png`: ink `#1B1C38`, cream `#E9DCBB`, tan `#FAD5A7`, indigo `#3F51B5`, purple `#7373DE`, paper `#FFF6E3`; panels get a 2-layer `Outline` border.
 - Thai text uses the Mitr dynamic font as TMP fallback (`Assets/TextMesh Pro/Resources/TMP Settings.asset`); LiberationSans SDF has no Thai glyphs.
+- `UIScaleEnforcer` (shared, runtime) forces every root screen-space canvas here to Scale With Screen Size + Expand as well.
 
 ## Scene-specific paths
 - `CharacterSelectUI.cs`, `InventoryUI.cs` (class `InventoryPanelUI`), `InventorySlotUI.cs` - `Assets/Script/UI` / `Assets/Script/Inventory`

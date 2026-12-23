@@ -38,6 +38,20 @@ Read the matching scene guide before working on a scene; keep scene-only details
 
 ## Tools
 - Have unity mcp (accessible via http://127.0.0.1:8080 or built-in MCP).
+- GitHub CLI: `C:\Program Files\GitHub CLI\gh.exe` (not on the bash PATH, logged in as `ginozaza691`). Use it for PRs/reviews instead of prefilled compare links.
+- Unity MCP testing notes:
+  - `execute_code` (codedom) is unreliable: it often fails with `Line 1:` after 1-2 calls per domain reload. Prefer a temporary editor script (`Assets/Editor/<Name>SmokeTest.cs` with a `[MenuItem]`), run it with `execute_menu_item`, read results from `%LOCALAPPDATA%\Unity\Editor\Editor.log`, then delete the script.
+  - `read_console` returns errors but usually not `Debug.Log` lines; grep `Editor.log` for test output.
+  - When the Editor window is not focused the player loop barely ticks. For frame-based checks set `Time.captureDeltaTime = 1/60f`, pause, and call `EditorApplication.Step()` from `EditorApplication.update`.
+  - New/renamed scripts need `refresh_unity` (compile) before `dotnet build`, because Unity regenerates the `.csproj` file lists.
+  - If MCP stops answering pings, a modal dialog is usually open in the Editor (e.g. scene modified externally); ask the user to close it.
+
+## Version Control
+- The project uses both Git (GitHub `ginozaza691/dungeonsenario_chess`) and Unity Version Control (Plastic, workspace files in `.plastic/`, ignore rules in `ignore.conf`).
+- `.git` must never be versioned in Plastic: a Plastic merge once overwrote `.git/HEAD`, `index`, `config` and local branch refs. `ignore.conf` lists `.git`; it still has to be removed from the Plastic repository (keep local).
+- After any Plastic merge, check `git status` / `.git/HEAD` first. Repair without touching the working tree: back up `.git/HEAD`, `config`, `index`, `refs`; point `HEAD` at the branch; `git read-tree HEAD`; recreate missing branches from `origin`.
+- Feature work is pushed as stacked branches/PRs; fix review findings on the lowest branch that introduced them and merge upward.
+- For text assets with CRLF line endings (`.md`, `.asset`, `.meta`), edit with the Edit tool or byte-level writes; rewriting them with LF turns a 2-line change into a whole-file diff.
 
 ## Telegram Bridge (agent-side)
 - Global Pi extension: `~/.pi/agent/extensions/telegram.ts` (not part of this repo). Config: `~/.pi/agent/telegram.json`.
@@ -64,13 +78,16 @@ Read the matching scene guide before working on a scene; keep scene-only details
 - `Assets/AstarPathfindingProject/` : A* library (must stay at this exact path).
 - `Assets/prefab/`, `Assets/sprite/`, `Assets/audio/`, `Assets/Animations/` : only the parts referenced by the new scenes/prefabs.
 - `Assets/Scenes/` : only `chess.unity` and `headQuater.unity` (old scenes live in `Assets/dungeonse/Scenes/`).
+- `Assets/Resources/` : assets loaded by name at runtime (e.g. `UIGrayscale.shader` for the death portrait).
 
 ## Projecte Path (shared)
 Paths for shared scripts used by more than one scene. Scene-specific paths are listed in each scene guide.
-- `HealthPotionManager.cs` path `G:\dungeon-scenario1\Assets\Script\player`
-- `PlayerStatus.cs` path `G:\dungeon-scenario1\Assets\Script\player`
-- `GameSaveManager.cs` path `G:\dungeon-scenario1\Assets\Script`
-- `SkillHolder.cs` path `G:\dungeon-scenario1\Assets\Script\skill`
-- `ChessHealthUI.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\UI`
+- `HealthPotionManager.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\player`
+- `PlayerStatus.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\player`
+- `GameSaveManager.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script`
+- `SkillHolder.cs` (weapon + Skill1/Skill2, used by chess and HQ character select) path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\skill`
 - `money.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\player`
-- `UIScaleEnforcer.cs` path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\UI`
+- `UIScaleEnforcer.cs` (forces Scale With Screen Size + Expand on every root canvas, all scenes) path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\UI`
+- `CharacterSO.cs` (`weaponType`) path `G:\dungeonchess\dungeonsenario_chess\Assets\Database SO\CharacterDatabase\CS File`
+- `WeaponSO.cs` (`skill1` / `skill2`) path `G:\dungeonchess\dungeonsenario_chess\Assets\Database SO\ItemDatabase\SO`
+- `MonsterStatus.cs` (defense formula, weaken debuff) path `G:\dungeonchess\dungeonsenario_chess\Assets\Script\monster`
